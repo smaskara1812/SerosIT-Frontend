@@ -175,6 +175,26 @@ export function IconAward(props) {
   )
 }
 
+export function IconSchool(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M22 10 12 5 2 10l10 5 10-5z" />
+      <path d="M6 12v5c3 2 9 2 12 0v-5" />
+      <path d="M22 10v6" />
+    </svg>
+  )
+}
+
+export function IconPassport(props) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="4" y="2" width="16" height="20" rx="2" />
+      <circle cx="12" cy="10" r="3" />
+      <line x1="8" y1="17" x2="16" y2="17" />
+    </svg>
+  )
+}
+
 export function IconMail(props) {
   return (
     <svg {...base} {...props}>

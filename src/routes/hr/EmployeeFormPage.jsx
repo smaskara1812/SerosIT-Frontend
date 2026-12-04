@@ -12,7 +12,7 @@ import SearchSelect from '@/components/SearchSelect'
 import { TilePicker } from '@/routes/masters/MasterCrudPage'
 import JourneyStrip from '@/components/JourneyStrip'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react'
 
 // Employee: turns an applicant who accepted the offer into an employee. HR confirms the joining details; the pay comes from the offer letter and is only shown here.
 // Saving does the whole transfer in one go on the server (hr/employee_transfer.py): the applicant becomes Joined, or nothing changes.
@@ -89,6 +89,52 @@ function Select({ value, onChange, options, disabled, blank = 'Select…' }) {
     )
   }
   return <SearchSelect value={value} onChange={onChange} options={options} disabled={disabled} blank={blank} />
+}
+
+const FORMATS = [{ value: 'D', label: 'Date' }, { value: 'M', label: 'Month' }, { value: 'Y', label: 'Year' }]
+const YESTERDAY = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+const THIS_YEAR = new Date().getFullYear()
+
+// From / To of an experience row: a day, a month or a year picker following the row's Date Format.
+function PeriodInput({ value, format, onChange, disabled }) {
+  if (format === 'M') return <input type="month" className={INPUT} disabled={disabled} value={value ? String(value).slice(0, 7) : ''} onChange={(e) => onChange(e.target.value ? `${e.target.value}-01` : '')} />
+  if (format === 'Y') {
+    return <input type="number" className={INPUT} disabled={disabled} min={1950} max={THIS_YEAR} placeholder="YYYY" value={value ? String(value).slice(0, 4) : ''} onChange={(e) => onChange(e.target.value.length === 4 ? `${e.target.value}-01-01` : '')} />
+  }
+  return <input type="date" className={INPUT} disabled={disabled} max={YESTERDAY} value={value ? String(value).slice(0, 10) : ''} onChange={(e) => onChange(e.target.value)} />
+}
+
+// A list of rows (qualifications, previous experience) with Add and Remove; `render(row, update)` draws one row's fields.
+function RowList({ title, hint, rows, onChange, blank, addLabel, disabled, render }) {
+  const list = rows || []
+  const update = (i, patch) => onChange(list.map((r, k) => (k === i ? { ...r, ...patch } : r)))
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5">
+      <h2 className="mb-1 text-[11px] font-bold tracking-widest text-muted-foreground uppercase">{title}</h2>
+      <p className="mb-3 text-xs text-muted-foreground">{hint}</p>
+      <div className="flex flex-col gap-3">
+        {list.length === 0 && <p className="text-sm text-muted-foreground">None added.</p>}
+        {list.map((row, i) => (
+          <div key={i} className="rounded-xl border border-border/70 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold text-muted-foreground">{title.split(' ')[0]} {i + 1}</span>
+              {!disabled && (
+                <button type="button" onClick={() => onChange(list.filter((_, k) => k !== i))} className="flex items-center gap-1 text-xs text-destructive hover:underline">
+                  <Trash2 className="h-3.5 w-3.5" /> Remove
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">{render(row, (patch) => update(i, patch))}</div>
+          </div>
+        ))}
+      </div>
+      {!disabled && (
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => onChange([...list, { ...blank }])}>
+          <Plus className="h-4 w-4" /> {addLabel}
+        </Button>
+      )}
+    </div>
+  )
 }
 
 export default function EmployeeFormPage() {
@@ -283,6 +329,88 @@ export default function EmployeeFormPage() {
         ))}
       </Section>
 
+      <RowList
+        title="Qualifications"
+        hint="Optional. The applicant's own qualification is filled in; add the year, institute and others. A re-hire starts with the former employee's rows."
+        rows={form.qualifications}
+        onChange={(v) => set('qualifications', v)}
+        blank={{ qualification: null, completion_year: '', institute_name: '', location: null, marks_obtained: '', remarks: '' }}
+        addLabel="Add qualification"
+        disabled={disabled}
+        render={(r, up) => (
+          <>
+            <Field label="Qualification" required>
+              <Select value={r.qualification} onChange={(v) => up({ qualification: v ? Number(v) : null })} options={plan.options.qualifications} disabled={disabled} />
+            </Field>
+            <Field label="Completion year">
+              <Input value={r.completion_year ?? ''} maxLength={4} inputMode="numeric" onChange={(e) => up({ completion_year: e.target.value })} disabled={disabled} className="h-9" />
+            </Field>
+            <Field label="Institute">
+              <Input value={r.institute_name ?? ''} maxLength={50} onChange={(e) => up({ institute_name: e.target.value })} disabled={disabled} className="h-9" />
+            </Field>
+            <Field label="Location">
+              <Select value={r.location} onChange={(v) => up({ location: v ? Number(v) : null })} options={plan.options.locations} disabled={disabled} blank="None" />
+            </Field>
+            <Field label="Marks obtained">
+              <Input value={r.marks_obtained ?? ''} maxLength={10} onChange={(e) => up({ marks_obtained: e.target.value })} disabled={disabled} className="h-9" />
+            </Field>
+            <Field label="Remark">
+              <Input value={r.remarks ?? ''} maxLength={50} onChange={(e) => up({ remarks: e.target.value })} disabled={disabled} className="h-9" />
+            </Field>
+          </>
+        )}
+      />
+
+      <RowList
+        title="Previous rig experience"
+        hint="Optional. Work done at other companies and rigs, oldest first as you add them. Give the From and To dates, or just the years and months."
+        rows={form.prev_experience}
+        onChange={(v) => set('prev_experience', v)}
+        blank={{ rig_company_name: '', rank: null, rig: null, rig_name: '', rig_location: '', date_format: 'D', from_dt: '', to_dt: '', exp_years: '', exp_months: '' }}
+        addLabel="Add experience"
+        disabled={disabled}
+        render={(r, up) => {
+          const dated = Boolean(r.from_dt || r.to_dt)
+          const rigLabel = plan.options.rigs.find((o) => o.value === r.rig)?.label
+          return (
+            <>
+              <Field label="Rig company" required>
+                <Input value={r.rig_company_name ?? ''} maxLength={50} onChange={(e) => up({ rig_company_name: e.target.value })} disabled={disabled} className="h-9" />
+              </Field>
+              <Field label="Rank" required>
+                <Select value={r.rank} onChange={(v) => up({ rank: v ? Number(v) : null })} options={plan.options.ranks} disabled={disabled} />
+              </Field>
+              <Field label="Rig" hint="One of our rigs, or leave blank and type the name.">
+                <Select value={r.rig} onChange={(v) => up({ rig: v ? Number(v) : null, rig_name: v ? plan.options.rigs.find((o) => String(o.value) === String(v))?.label : '' })} options={plan.options.rigs} disabled={disabled} blank="Not one of ours" />
+              </Field>
+              <Field label="Rig name">
+                <Input value={r.rig ? rigLabel || '' : r.rig_name ?? ''} maxLength={40} onChange={(e) => up({ rig_name: e.target.value })} disabled={disabled || Boolean(r.rig)} className="h-9" />
+              </Field>
+              <Field label="Rig location">
+                <Input value={r.rig_location ?? ''} maxLength={25} onChange={(e) => up({ rig_location: e.target.value })} disabled={disabled} className="h-9" />
+              </Field>
+              <Field label="Date format">
+                <select value={r.date_format || 'D'} onChange={(e) => up({ date_format: e.target.value, from_dt: '', to_dt: '' })} disabled={disabled} className={INPUT}>
+                  {FORMATS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </Field>
+              <Field label="From">
+                <PeriodInput value={r.from_dt} format={r.date_format || 'D'} onChange={(v) => up({ from_dt: v })} disabled={disabled} />
+              </Field>
+              <Field label="To">
+                <PeriodInput value={r.to_dt} format={r.date_format || 'D'} onChange={(v) => up({ to_dt: v })} disabled={disabled} />
+              </Field>
+              <Field label="Experience (years)" hint={dated ? 'Worked out from the dates.' : ''}>
+                <Input type="number" min={0} max={25} value={r.exp_years ?? ''} onChange={(e) => up({ exp_years: e.target.value })} disabled={disabled || dated} className="h-9" />
+              </Field>
+              <Field label="Experience (months)">
+                <Input type="number" min={0} max={11} value={r.exp_months ?? ''} onChange={(e) => up({ exp_months: e.target.value })} disabled={disabled || dated} className="h-9" />
+              </Field>
+            </>
+          )
+        }}
+      />
+
       <div className="rounded-2xl border border-border bg-card p-5">
         <h2 className="mb-1 text-[11px] font-bold tracking-widest text-muted-foreground uppercase">Pay set up from the offer letter ({plan.pay.currency})</h2>
         <p className="mb-3 text-xs text-muted-foreground">Taken from the approved offer letter. To change the pay, change the offer letter.</p>
@@ -348,7 +476,7 @@ export default function EmployeeFormPage() {
           <DialogHeader>
             <DialogTitle>Make {a.full_name} an employee?</DialogTitle>
             <DialogDescription>
-              The applicant becomes Joined from {dmy(form.fs_emp_doj)}. The employee record, service line, basic pay, earnings, cost centre{form.crew_grp ? ', crew group' : ''} and the other starting records are created now.
+              The applicant becomes Joined from {dmy(form.fs_emp_doj)}. The employee record, service line, basic pay, earnings, cost centre{form.crew_grp ? ', crew group' : ''}{(form.qualifications || []).length ? ', qualifications' : ''}{(form.prev_experience || []).length ? ', previous experience' : ''} and the other starting records are created now.
               This cannot be undone from here.
             </DialogDescription>
           </DialogHeader>

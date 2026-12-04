@@ -13,14 +13,14 @@ import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FormField, emptyForm } from '@/routes/masters/MasterCrudPage'
 import AccessDenied from '@/components/AccessDenied'
-import MediaLink from '@/components/MediaLink'
 import PhotoBadge from '@/components/PhotoBadge'
 import { buildFieldErrors, formatApiError, scrollToFirstFieldError, showFormError } from '@/lib/errors'
 import { FieldFrame } from '@/components/FieldFrame'
 import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 import HistoryButton from '@/components/audit/HistoryButton'
 import RigLoading from '@/components/RigLoading'
-import { AlertTriangle, FileText, RotateCcw, Search, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, Download, Eye, FileText, RotateCcw, Search, ShieldAlert } from 'lucide-react'
+import { downloadMedia, openMedia } from '@/lib/authedMedia'
 
 // Rig Personnel > New Joinee Workflow > Applicants: one applicant. Name, nationality, date of birth, gender and the application date are fixed once saved;
 // the photo and the CV are added after the first save. A new applicant is checked against the not-to-be-rehired register (it must be confirmed) and for a likely
@@ -29,7 +29,7 @@ import { AlertTriangle, FileText, RotateCcw, Search, ShieldAlert } from 'lucide-
 const schema = mastersSchemas['fs-applicants']
 const LIST = '/rig-personnel/applicants'
 const FIXED = new Set(['fs_emp_fname', 'fs_emp_mname', 'fs_emp_lname', 'nationality', 'fs_emp_dob', 'gender', 'fs_new_appl_dt'])
-const CV_ACCEPT = '.pdf,.doc,.docx,.jpg,.jpeg,.png,.zip'
+const CV_ACCEPT = '.pdf,.doc,.docx,.rtf,.jpg,.jpeg,.png'
 const STATUS_STYLE = {
   N: 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
   A: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400',
@@ -208,7 +208,7 @@ function ApplicantForm({ id }) {
       const data = await res.json().catch(() => ({}))
       if (!res.ok) return toast.error(data.error || "Couldn't upload the CV")
       toast.success('CV uploaded')
-      setRecord((r) => ({ ...r, cv_url: data.cv_url, cv_path: data.cv_path }))
+      setRecord((r) => ({ ...r, cv_url: data.cv_url, cv_path: data.cv_path, cv_name: data.cv_name }))
     } finally {
       setUploading(false)
       if (cvRef.current) cvRef.current.value = ''
@@ -372,9 +372,20 @@ function ApplicantForm({ id }) {
               {isEdit ? (
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   {record?.cv_url ? (
-                    <MediaLink url={record.cv_url} className="inline-flex items-center gap-1 font-medium text-[#1a3f7a] underline underline-offset-2 dark:text-sky-300">
-                      <FileText className="h-4 w-4" /> Open the CV
-                    </MediaLink>
+                    <>
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <FileText className="h-4 w-4 text-muted-foreground" />
+                        <span className="break-all">{record.cv_name || 'CV'}</span>
+                      </span>
+                      {/\.(pdf|jpe?g|png)$/i.test(record.cv_name || '') && (
+                        <Button size="sm" variant="outline" onClick={() => openMedia(record.cv_url)}>
+                          <Eye className="h-4 w-4" /> Preview
+                        </Button>
+                      )}
+                      <Button size="sm" variant="outline" onClick={() => downloadMedia(record.cv_url, record.cv_name)}>
+                        <Download className="h-4 w-4" /> Download
+                      </Button>
+                    </>
                   ) : (
                     <span className="text-muted-foreground">No CV uploaded.</span>
                   )}
@@ -384,7 +395,7 @@ function ApplicantForm({ id }) {
                       <Button size="sm" variant="outline" disabled={uploading} onClick={() => cvRef.current?.click()}>
                         {uploading ? 'Uploading…' : record?.cv_url ? 'Replace CV' : 'Upload CV'}
                       </Button>
-                      <span className="text-[11px] text-muted-foreground">PDF, DOC, DOCX, ZIP or a picture, up to 10 MB.</span>
+                      <span className="text-[11px] text-muted-foreground">PDF, Word, RTF or a picture, up to 10 MB (no zip files).</span>
                     </>
                   )}
                 </div>

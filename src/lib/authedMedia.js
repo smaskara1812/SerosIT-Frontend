@@ -48,6 +48,19 @@ export async function openMedia(url) {
   if (src) window.open(src, '_blank', 'noopener')
 }
 
+// Saves a stored file to the computer under the given name (fetched with the token, like openMedia).
+export async function downloadMedia(url, filename) {
+  const res = await apiFetch(mediaPath(url))
+  if (!res.ok) return false
+  const href = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = href
+  a.download = filename || 'file'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(href), 10000)
+  return true
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('seros:signed-out', () => {
     for (const p of cache.values()) p.then((src) => src && URL.revokeObjectURL(src))

@@ -172,20 +172,26 @@ function App() {
           <Route path="/rig-personnel/print-offer-letters/:id" element={<PrintOfferLetterPage />} />
           <Route path="/rig-personnel/employees" element={<EmployeesPage />} />
           <Route path="/rig-personnel/employees/:id" element={<EmployeeFormPage />} />
-          <Route path="/rig-personnel/fs-employee" element={<FsListPage kind="employee" />} />
+          <Route path="/rig-personnel/fs-employee" element={<FsListPage key="list-employee" kind="employee" />} />
           <Route path="/rig-personnel/fs-employee/:id" element={<FsFormPage key="employee-edit" kind="employee" />} />
-          <Route path="/rig-personnel/fs-employee-status" element={<FsListPage kind="status" />} />
+          <Route path="/rig-personnel/fs-employee-status" element={<FsListPage key="list-status" kind="status" />} />
           <Route path="/rig-personnel/fs-employee-status/new" element={<FsFormPage key="status-new" kind="status" />} />
           <Route path="/rig-personnel/fs-employee-status/:id" element={<FsFormPage key="status-edit" kind="status" />} />
-          <Route path="/rig-personnel/fs-relations" element={<FsListPage kind="relation" />} />
+          <Route path="/rig-personnel/fs-relations" element={<FsListPage key="list-relation" kind="relation" />} />
           <Route path="/rig-personnel/fs-relations/new" element={<FsFormPage key="relation-new" kind="relation" />} />
           <Route path="/rig-personnel/fs-relations/:id" element={<FsFormPage key="relation-edit" kind="relation" />} />
-          <Route path="/rig-personnel/fs-certificates" element={<FsListPage kind="certificate" />} />
+          <Route path="/rig-personnel/fs-certificates" element={<FsListPage key="list-certificate" kind="certificate" />} />
           <Route path="/rig-personnel/fs-certificates/new" element={<FsFormPage key="certificate-new" kind="certificate" />} />
           <Route path="/rig-personnel/fs-certificates/:id" element={<FsFormPage key="certificate-edit" kind="certificate" />} />
-          <Route path="/rig-personnel/fs-prv-rig-exp" element={<FsListPage kind="prvRigExp" />} />
+          <Route path="/rig-personnel/fs-prv-rig-exp" element={<FsListPage key="list-prvRigExp" kind="prvRigExp" />} />
           <Route path="/rig-personnel/fs-prv-rig-exp/new" element={<FsFormPage key="prvrigexp-new" kind="prvRigExp" />} />
           <Route path="/rig-personnel/fs-prv-rig-exp/:id" element={<FsFormPage key="prvrigexp-edit" kind="prvRigExp" />} />
+          <Route path="/rig-personnel/fs-qualifications" element={<FsListPage key="list-qualification" kind="qualification" />} />
+          <Route path="/rig-personnel/fs-qualifications/new" element={<FsFormPage key="qualification-new" kind="qualification" />} />
+          <Route path="/rig-personnel/fs-qualifications/:id" element={<FsFormPage key="qualification-edit" kind="qualification" />} />
+          <Route path="/rig-personnel/fs-visas" element={<FsListPage key="list-visa" kind="visa" />} />
+          <Route path="/rig-personnel/fs-visas/new" element={<FsFormPage key="visa-new" kind="visa" />} />
+          <Route path="/rig-personnel/fs-visas/:id" element={<FsFormPage key="visa-edit" kind="visa" />} />
           <Route path="/rig-personnel/offer-letters" element={<OfferLettersPage />} />
           <Route path="/rig-personnel/offer-letters/new" element={<OfferLetterFormPage />} />
           <Route path="/rig-personnel/offer-letters/:id/edit" element={<OfferLetterFormPage />} />

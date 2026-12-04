@@ -199,9 +199,13 @@ export function RemoteCombobox({ field, value, onChange, disabled, filterValue, 
       .then((data) => {
         if (thisRequest !== requestIdRef.current) return
         const results = Array.isArray(data) ? [] : data.results || []
-        setOptions((prev) => [...prev, ...results])
+        // two scroll events can ask for the same page before the first answer lands: never list an option twice
+        setOptions((prev) => {
+          const have = new Set(prev.map((o) => String(o[field.optionValue])))
+          return [...prev, ...results.filter((o) => !have.has(String(o[field.optionValue])))]
+        })
         setHasMore(Array.isArray(data) ? false : Boolean(data.next))
-        pageRef.current = nextPage
+        pageRef.current = Math.max(pageRef.current, nextPage)
       })
       .finally(() => setLoadingMore(false))
   }
