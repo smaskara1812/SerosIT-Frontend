@@ -1,0 +1,395 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import { apiFetch } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
+import { can } from '@/lib/permissions'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import AccessDenied from '@/components/AccessDenied'
+import RigLoading from '@/components/RigLoading'
+import SearchSelect from '@/components/SearchSelect'
+import { TilePicker } from '@/routes/masters/MasterCrudPage'
+import JourneyStrip from '@/components/JourneyStrip'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+
+// Employee: turns an applicant who accepted the offer into an employee. HR confirms the joining details; the pay comes from the offer letter and is only shown here.
+// Saving does the whole transfer in one go on the server (hr/employee_transfer.py): the applicant becomes Joined, or nothing changes.
+
+const MENU_KEY = 'hr.fs_employees'
+const BASE = '/api/hr/fs-employees/'
+const LIST = '/rig-personnel/employees'
+const SKILLS = [
+  { value: 'H_S', label: 'Highly Skilled' },
+  { value: 'S', label: 'Skilled' },
+  { value: 'S_S', label: 'Semi Skilled' },
+  { value: 'U_S', label: 'Unskilled' },
+]
+const YES_NO = [{ value: 'Y', label: 'Yes' }, { value: 'N', label: 'No' }]
+const EXPERIENCE = [
+  ['vfd_rig_exp', 'VFD Rig Experience'],
+  ['scr_rig_exp', 'SCR Rig Experience'],
+  ['hpht_exp', 'HPHT Experience'],
+  ['erd_exp', 'ERD Experience'],
+  ['nov_exp', 'NOV Experience'],
+  ['canrig_exp', 'Canrig Experience'],
+]
+const dmy = (s) => (s ? String(s).split('-').reverse().join('/') : '')
+const INPUT = 'h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50 disabled:opacity-60'
+
+function Section({ title, children, cols = 'sm:grid-cols-2 lg:grid-cols-3' }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5">
+      <h2 className="mb-4 text-[11px] font-bold tracking-widest text-muted-foreground uppercase">{title}</h2>
+      <div className={`grid grid-cols-1 gap-x-6 gap-y-4 ${cols}`}>{children}</div>
+    </div>
+  )
+}
+
+function Item({ label, children }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</p>
+      <p className="mt-0.5 text-sm break-words">{children || '—'}</p>
+    </div>
+  )
+}
+
+function Field({ label, required, hint, children }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+        {label}
+        {required && <span className="text-destructive"> *</span>}
+      </span>
+      {children}
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+    </label>
+  )
+}
+
+// Yes / No as two tiles (the same look as the employee record). Pressing the chosen tile again clears it, so "not set" stays possible.
+function YesNo({ value, onChange, disabled }) {
+  return <TilePicker options={YES_NO} value={value || null} onChange={(v) => onChange(v === value ? '' : v)} disabled={disabled} />
+}
+
+function Select({ value, onChange, options, disabled, blank = 'Select…' }) {
+  // short lists stay a plain drop-down; anything longer can be searched by typing
+  if (options.length <= 8) {
+    return (
+      <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={INPUT}>
+        <option value="">{blank}</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    )
+  }
+  return <SearchSelect value={value} onChange={onChange} options={options} disabled={disabled} blank={blank} />
+}
+
+export default function EmployeeFormPage() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [plan, setPlan] = useState(null)
+  const [form, setForm] = useState({})
+  const [crew, setCrew] = useState([])
+  const [problems, setProblems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [notFound, setNotFound] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  const [ntbr, setNtbr] = useState(null) // the register matches the server asks to confirm
+  const [done, setDone] = useState(null)
+  const checkId = useRef(0)
+
+  useEffect(() => {
+    let alive = true
+    apiFetch(`${BASE}${id}/plan/`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => {
+        if (!alive) return
+        setPlan(d)
+        setForm(d.defaults)
+        setCrew(d.options.crew_groups)
+        setProblems(d.problems)
+      })
+      .catch(() => alive && setNotFound(true))
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
+    }
+  }, [id])
+
+  const waiting = plan?.applicant?.fs_new_appl_status === 'A' && !plan?.applicant?.fs_emp
+
+  // The server's rules, shown while the person types (a short pause after the last change).
+  useEffect(() => {
+    if (!plan || !waiting) return undefined
+    const timer = setTimeout(() => {
+      const mine = ++checkId.current
+      apiFetch(`${BASE}${id}/check/`, { method: 'POST', body: JSON.stringify(form) })
+        .then((r) => r.json())
+        .then((d) => mine === checkId.current && setProblems(d.problems || []))
+        .catch(() => {})
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [form, plan, waiting, id])
+
+  function set(key, value) {
+    setForm((f) => ({ ...f, [key]: value === '' ? null : value }))
+  }
+
+  async function changeRig(value) {
+    setForm((f) => ({ ...f, rig: value || null, crew_grp: null }))
+    if (!value) return setCrew([])
+    const d = await apiFetch(`${BASE}crew-groups/?rig=${value}${form.fs_emp_doj ? `&doj=${form.fs_emp_doj}` : ''}`).then((r) => r.json()).catch(() => null)
+    if (!d) return
+    setCrew(d.crew_groups || [])
+    if (d.cost_centre) setForm((f) => ({ ...f, cost_centre: d.cost_centre }))
+  }
+
+  // The crew group list shows each group's on - off period around the joining date, so it is read again when the date changes.
+  useEffect(() => {
+    if (!form.rig || !form.fs_emp_doj || !waiting) return undefined
+    let alive = true
+    apiFetch(`${BASE}crew-groups/?rig=${form.rig}&doj=${form.fs_emp_doj}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => alive && d && setCrew(d.crew_groups || []))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [form.rig, form.fs_emp_doj, waiting])
+
+  async function save(confirmNtbr = false) {
+    setBusy(true)
+    try {
+      const res = await apiFetch(`${BASE}${id}/transfer/`, { method: 'POST', body: JSON.stringify({ ...form, confirm_ntbr: confirmNtbr }) })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        setConfirm(false)
+        setNtbr(null)
+        setDone(data)
+        toast.success(`${data.name} is now an employee`)
+        return
+      }
+      setConfirm(false)
+      if (data.ntbr?.length) return setNtbr(data)
+      setProblems(data.problems || [data.error || "Couldn't save"])
+      toast.error((data.problems || [])[0] || data.error || "Couldn't make the employee")
+    } catch {
+      toast.error("Couldn't reach the server. Check your connection and try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!can(user, MENU_KEY, 'view')) return <AccessDenied />
+  if (loading) return <RigLoading />
+  if (notFound || !plan) return <p className="py-16 text-center text-sm text-muted-foreground">This applicant isn't waiting to join, or you don't have access to the category.</p>
+
+  const a = plan.applicant
+  const joinedId = done?.fs_emp_id || a.fs_emp || null
+  const canAdd = can(user, MENU_KEY, 'add')
+  const disabled = !waiting || Boolean(done) || busy
+  const blocked = problems.length > 0
+
+  return (
+    <div className="flex flex-col gap-4">
+      <JourneyStrip applicantId={id} reloadKey={done?.fs_emp_id} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Link to={LIST} className="text-sm text-muted-foreground hover:text-foreground">
+          ‹ Employees
+        </Link>
+        <h1 className="text-lg font-bold">{a.full_name}</h1>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${joinedId ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'}`}>
+          {joinedId ? 'Joined' : 'Waiting to join'}
+        </span>
+        {plan.rehire_of && <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">Re-hire of {plan.rehire_of}</span>}
+      </div>
+
+      {joinedId && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+          <CheckCircle2 className="h-4 w-4" /> This applicant is now an employee.
+          {can(user, 'hr.fs_employee', 'view') && (
+            <Link to={`/rig-personnel/fs-employee/${joinedId}`} className="font-semibold underline underline-offset-2">
+              Open the employee record
+            </Link>
+          )}
+        </div>
+      )}
+
+      <Section title="From the applicant (copied as it is)">
+        <Item label="Date of birth">{dmy(a.fs_emp_dob)}</Item>
+        <Item label="Gender">{a.gender === 'F' ? 'Female' : 'Male'}</Item>
+        <Item label="Mobile">{a.fs_emp_mobile_no}</Item>
+        <Item label="E-mail">{a.fs_emp_email_pers}</Item>
+        <Item label="Offer letter">{a.offer_letter_dt ? `${dmy(a.offer_letter_dt)} for ${a.rank_name}` : ''}</Item>
+        <Item label="Offered rig">{a.rig_name}</Item>
+      </Section>
+
+      <Section title="Joining details" cols="sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Date of joining" required hint="At most the end of next month.">
+          <Input type="date" value={form.fs_emp_doj || ''} onChange={(e) => set('fs_emp_doj', e.target.value)} disabled={disabled} className="h-9" />
+        </Field>
+        <Field label="Hire date" required hint="On or after the date of joining.">
+          <Input type="date" value={form.hire_dt || ''} onChange={(e) => set('hire_dt', e.target.value)} disabled={disabled} className="h-9" />
+        </Field>
+        <Field label="Category" required>
+          <Select value={form.fs_category} onChange={(v) => set('fs_category', v)} options={plan.options.categories} disabled={disabled} />
+        </Field>
+        <Field label="Rank" required>
+          <Select value={form.rank} onChange={(v) => set('rank', v)} options={plan.options.ranks} disabled={disabled} />
+        </Field>
+        <Field label="Employment type" required>
+          <Select value={form.emp_type} onChange={(v) => set('emp_type', v)} options={plan.options.emp_types} disabled={disabled} />
+        </Field>
+        <Field label="Category of skill" required>
+          <Select value={form.skill_category} onChange={(v) => set('skill_category', v)} options={SKILLS} disabled={disabled} />
+        </Field>
+        <Field label="Rig">
+          <Select value={form.rig} onChange={changeRig} options={plan.options.rigs} disabled={disabled} blank="No rig yet" />
+        </Field>
+        <Field label="Cost centre" required hint="Filled from the rig; change it if needed.">
+          <Select value={form.cost_centre} onChange={(v) => set('cost_centre', v)} options={plan.options.cost_centres} disabled={disabled} />
+        </Field>
+        <Field label="Crew group" hint={form.rig ? 'Shows the on - off dates around the joining date.' : 'Pick a rig to choose a crew group.'}>
+          <Select value={form.crew_grp} onChange={(v) => set('crew_grp', v)} options={crew} disabled={disabled || !form.rig} blank="None" />
+        </Field>
+        <Field label="Staff ID" hint="Numbers only.">
+          <Input value={form.fs_emp_staff_id ?? ''} onChange={(e) => set('fs_emp_staff_id', e.target.value)} disabled={disabled} inputMode="numeric" className="h-9" />
+        </Field>
+        <Field label="Official e-mail">
+          <Input type="email" value={form.fs_emp_email_official ?? ''} onChange={(e) => set('fs_emp_email_official', e.target.value)} disabled={disabled} className="h-9" />
+        </Field>
+        <Field label="Temporary">
+          <YesNo value={form.fs_emp_temporary} onChange={(v) => set('fs_emp_temporary', v)} disabled={disabled} />
+        </Field>
+        <Field label="Key personnel">
+          <YesNo value={form.key_personnel} onChange={(v) => set('key_personnel', v)} disabled={disabled} />
+        </Field>
+      </Section>
+
+      <Section title="Experience" cols="sm:grid-cols-2 lg:grid-cols-3">
+        {EXPERIENCE.map(([key, label]) => (
+          <Field key={key} label={label}>
+            <YesNo value={form[key]} onChange={(v) => set(key, v)} disabled={disabled} />
+          </Field>
+        ))}
+      </Section>
+
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <h2 className="mb-1 text-[11px] font-bold tracking-widest text-muted-foreground uppercase">Pay set up from the offer letter ({plan.pay.currency})</h2>
+        <p className="mb-3 text-xs text-muted-foreground">Taken from the approved offer letter. To change the pay, change the offer letter.</p>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-border">
+                <th className="px-3 py-2 text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Component</th>
+                <th className="px-3 py-2 text-right text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Amount</th>
+                <th className="px-3 py-2 text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">In the total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-b border-border/60">
+                <td className="px-3 py-2">Basic</td>
+                <td className="px-3 py-2 text-right tabular-nums">{plan.pay.basic.toLocaleString()}</td>
+                <td className="px-3 py-2">Yes</td>
+              </tr>
+              {plan.pay.earnings.map((c) => (
+                <tr key={c.name} className="border-b border-border/60">
+                  <td className="px-3 py-2">{c.name}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{c.amount.toLocaleString()}</td>
+                  <td className="px-3 py-2">{c.counts ? 'Yes' : 'No'}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td className="px-3 py-2 font-semibold">Cost to Company</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{plan.pay.total.toLocaleString()}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      {waiting && !done && blocked && (
+        <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <ul className="list-disc space-y-1 pl-4">
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {waiting && !done && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button disabled={busy || blocked || !canAdd} onClick={() => setConfirm(true)}>
+            Make employee
+          </Button>
+          <Button variant="secondary" onClick={() => navigate(LIST)}>
+            Back
+          </Button>
+          {!canAdd && <span className="text-xs text-muted-foreground">You can view this page but not make employees (the Add right is needed).</span>}
+        </div>
+      )}
+
+      <Dialog open={confirm} onOpenChange={(o) => !o && !busy && setConfirm(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Make {a.full_name} an employee?</DialogTitle>
+            <DialogDescription>
+              The applicant becomes Joined from {dmy(form.fs_emp_doj)}. The employee record, service line, basic pay, earnings, cost centre{form.crew_grp ? ', crew group' : ''} and the other starting records are created now.
+              This cannot be undone from here.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="secondary" disabled={busy} onClick={() => setConfirm(false)}>
+              Back
+            </Button>
+            <Button disabled={busy} onClick={() => save(false)}>
+              {busy ? 'Working…' : 'Make employee'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(ntbr)} onOpenChange={(o) => !o && !busy && setNtbr(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>In the not-to-be-rehired list</DialogTitle>
+            <DialogDescription>{ntbr?.problems?.[0]}</DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border border-border">
+            {(ntbr?.ntbr || []).map((m) => (
+              <div key={m.ntbr_fs_id} className="border-b border-border/60 px-3 py-2 text-sm last:border-0">
+                <p className="font-medium">{m.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  Confirmed {dmy(m.confirmed_dt)}. {m.remark}
+                  {m.rejoin_allowed ? ' Re-joining is allowed.' : ''}
+                </p>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="secondary" disabled={busy} onClick={() => setNtbr(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" disabled={busy} onClick={() => save(true)}>
+              {busy ? 'Working…' : 'Proceed anyway'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

@@ -16,6 +16,7 @@ import { IconSearch, IconChevronDown, IconTrash } from '@/components/icons'
 
 const MENU_KEY = 'hr.fs_applicants'
 const BASE = '/api/hr/fs-applicants/'
+const LETTER = '/rig-personnel/offer-letters'
 const FORM = '/rig-personnel/applicants'
 
 const SCOPE_OPTIONS = [
@@ -94,6 +95,8 @@ export default function ApplicantsPage() {
   const canAdd = can(user, MENU_KEY, 'add')
   const canEdit = can(user, MENU_KEY, 'edit')
   const canDelete = can(user, MENU_KEY, 'delete')
+  const canViewLetters = can(user, 'hr.fs_offer_letters', 'view')
+  const canCreateLetters = can(user, 'hr.fs_offer_letters', 'add')
 
   const [filters, setFilters] = usePersistedState('hr.applicants.filters', EMPTY_FILTERS)
   const [search, setSearch] = usePersistedState('hr.applicants.search', '')
@@ -243,9 +246,35 @@ export default function ApplicantsPage() {
                     <td className="px-3 py-2.5 whitespace-nowrap">
                       {r.offer_sent ? (
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-700 uppercase dark:bg-emerald-950/60 dark:text-emerald-400">Sent</span>
+                          {canViewLetters ? (
+                            <button
+                              type="button"
+                              title="Open the offer letter"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                ret.open(navigate, `${LETTER}/${r.fs_new_appl_id}/edit`, page)
+                              }}
+                              className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-700 uppercase underline-offset-2 hover:underline dark:bg-emerald-950/60 dark:text-emerald-300"
+                            >
+                              Offer letter ›
+                            </button>
+                          ) : (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-700 uppercase dark:bg-emerald-950/60 dark:text-emerald-300">Sent</span>
+                          )}
                           <span className="text-xs text-muted-foreground tabular-nums">{dmy(r.offer_letter_dt)}</span>
                         </span>
+                      ) : canCreateLetters && r.fs_new_appl_status === 'N' ? (
+                        <button
+                          type="button"
+                          title="Create the offer letter for this applicant"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            ret.open(navigate, `${LETTER}/new?applicant=${r.fs_new_appl_id}`, page)
+                          }}
+                          className="text-xs font-semibold text-primary hover:underline"
+                        >
+                          Create ›
+                        </button>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}

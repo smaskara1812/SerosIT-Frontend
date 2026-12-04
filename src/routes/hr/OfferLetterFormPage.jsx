@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import JourneyStrip from '@/components/JourneyStrip'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -18,6 +19,7 @@ import { FieldFrame } from '@/components/FieldFrame'
 import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 import HistoryButton from '@/components/audit/HistoryButton'
 import RigLoading from '@/components/RigLoading'
+import { AcceptanceSummary, ManualAcceptDialog } from './AcceptanceSummary'
 import { Plus, Search, Trash2 } from 'lucide-react'
 
 // Rig Personnel > New Joinee Workflow > Offer Letter: one letter. The header is a normal form; the pay is a grid of components (one row each, so HR can add a
@@ -82,6 +84,7 @@ export default function OfferLetterFormPage() {
 function OfferLetterForm({ id }) {
   const isEdit = Boolean(id)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { user } = useAuth()
   const canAdd = can(user, schema.menuKey, 'add')
   const canEditRight = can(user, schema.menuKey, 'edit')
@@ -103,6 +106,7 @@ function OfferLetterForm({ id }) {
   const [noteOpen, setNoteOpen] = useState(false)
   const [confirm, setConfirm] = useState(null) // { path, okMessage, title, text, label, destructive } for Approve / Reject / Revise
   const [note, setNote] = useState('')
+  const [acceptOpen, setAcceptOpen] = useState(false) // the Mark as accepted dialog (an acceptance without an on-screen signature)
   const bannerRef = useRef(null)
 
   useEffect(() => {
@@ -111,6 +115,21 @@ function OfferLetterForm({ id }) {
       .then(setMaster)
       .catch(() => {})
   }, [])
+
+  // Coming from the journey strip on the Applicant page (?applicant=<id>): the applicant is already chosen.
+  const preselected = searchParams.get('applicant')
+  useEffect(() => {
+    if (isEdit || !preselected) return
+    apiFetch(`${schema.apiBase}applicant-info/?applicant=${preselected}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((a) => {
+        if (!a) return
+        setApplicant(a)
+        setForm((f) => ({ ...f, rank: a.rank, rank_name: a.rank_name }))
+      })
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preselected])
 
   function load(data) {
     setRecord(data)
@@ -223,6 +242,27 @@ function OfferLetterForm({ id }) {
     }
   }
 
+  // An acceptance recorded by HR, for an applicant who cannot sign on screen. Returns true when it worked.
+  async function manualAccept(body) {
+    setBusy(true)
+    try {
+      const res = await apiFetch(`${schema.apiBase}${id}/manual-accept/`, { method: 'POST', body })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || "That didn't work")
+        return false
+      }
+      toast.success('Marked as accepted')
+      load(data)
+      const r = await apiFetch(`${schema.apiBase}${id}/role/`)
+      if (r.ok) setRole(await r.json())
+      setAcceptOpen(false)
+      return true
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const hasChanges = snapshot !== null && JSON.stringify({ form, components }) !== snapshot
   const { dialog: leaveDialog, allowNextNavigation } = useUnsavedChanges(hasChanges, { onSave: editable && !saving && !loading ? handleSave : undefined })
 
@@ -234,6 +274,7 @@ function OfferLetterForm({ id }) {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 pb-16">
+      {isEdit && <JourneyStrip applicantId={id} reloadKey={`${record?.cr_status}-${record?.l1_approval_status}-${record?.response_status}-${record?.offer_letter_status}`} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h1 className="text-lg font-bold text-foreground">{heading}</h1>
@@ -457,28 +498,40 @@ function OfferLetterForm({ id }) {
           ))}
 
           {isEdit && record?.cr_status === 'F' && (
-            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-5">
-              <h2 className="text-[11px] font-bold tracking-widest text-muted-foreground uppercase">Applicant's response</h2>
-              <select
-                aria-label="Applicant's response"
-                value={record.response_status || 'N'}
-                disabled={!role?.can_set_response || !canEditRight || busy}
-                onChange={(e) => act('response', { response_status: e.target.value }, 'Response saved')}
-                className="h-9 rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50 disabled:opacity-60"
-              >
-                {RESPONSES.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              <span className="text-xs text-muted-foreground">
-                {role?.can_set_response ? "Saved on the letter and passed on to the applicant's status." : 'Can be recorded once the letter is approved.'}
-              </span>
+            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-[11px] font-bold tracking-widest text-muted-foreground uppercase">Applicant's response</h2>
+                <select
+                  aria-label="Applicant's response"
+                  value={record.response_status || 'N'}
+                  disabled={!role?.can_set_response || !canEditRight || busy}
+                  onChange={(e) => (e.target.value === 'A' ? setAcceptOpen(true) : act('response', { response_status: e.target.value }, 'Response saved'))}
+                  className="h-9 rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50 disabled:opacity-60"
+                >
+                  {RESPONSES.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                {(record.response_status || 'N') !== 'A' && role?.can_set_response && canEditRight && (
+                  <Button type="button" size="sm" disabled={busy} onClick={() => setAcceptOpen(true)}>
+                    Mark as accepted (offline)
+                  </Button>
+                )}
+                <span className="text-xs text-muted-foreground">
+                  {role?.can_set_response
+                    ? "Saved on the letter and passed on to the applicant's status. The applicant accepts on screen from the link in his mail; choose Accepted here only when he cannot."
+                    : 'Can be recorded once the letter is approved.'}
+                </span>
+              </div>
+              <AcceptanceSummary acceptance={record.acceptance} letterId={record.fs_new_appl} canOpenFiles={can(user, 'hr.fs_offer_letter_print', 'view')} />
             </div>
           )}
         </>
       )}
+
+      <ManualAcceptDialog open={acceptOpen} onClose={() => setAcceptOpen(false)} onSubmit={manualAccept} busy={busy} name={record?.applicant_name} />
 
       <ApplicantPicker open={pickOpen} onClose={() => setPickOpen(false)} onPick={(a) => { setApplicant(a); setPickOpen(false); setForm((f) => ({ ...f, rank: a.rank, rank_name: a.rank_name })) }} />
 

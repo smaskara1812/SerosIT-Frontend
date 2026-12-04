@@ -38,6 +38,8 @@ export default defineConfig(({ mode }) => ({
     },
   },
   server: {
+    // A production build (npm run build) rewrites dist/; the dev server must not reload the open page because of it.
+    watch: { ignored: ['**/dist/**', '**/dist-dev/**'] },
     proxy: {
       // Same-origin in dev: the frontend calls relative /api/* paths and Vite
       // forwards them to Django, so no CORS handling is needed locally.

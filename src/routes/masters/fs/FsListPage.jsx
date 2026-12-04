@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import usePersistedState from '@/hooks/usePersistedState'
 import { useListReturn } from '@/hooks/useListReturn'
 import RowOpenIcon from '@/components/RowOpenIcon'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -19,6 +19,7 @@ import { UserCheck, UserRound } from 'lucide-react'
 import { FS_KINDS } from './fsKinds'
 import { openEmployeeStatus } from './openStatus'
 import RigLoading from '@/components/RigLoading'
+import MediaLink from '@/components/MediaLink'
 
 const ACTIVE_OPTIONS = [
   { value: '', label: 'All' },
@@ -26,6 +27,8 @@ const ACTIVE_OPTIONS = [
   { value: 'N', label: 'Inactive' },
 ]
 const EMPTY_FILTERS = {}
+// FS Employee opens on active people; choosing All keeps active: '' so the choice sticks
+const EMPLOYEE_FILTERS = { active: 'Y' }
 
 function DetailField({ label, value }) {
   return (
@@ -41,26 +44,35 @@ function DetailField({ label, value }) {
 // including a shortcut across to the other FS page when the user may open it.
 export default function FsListPage({ kind: kindKey }) {
   const kind = FS_KINDS[kindKey]
-  const other = FS_KINDS[kind.other]
+  const other = kind.other ? FS_KINDS[kind.other] : null
   const schema = mastersSchemas[kind.schemaKey]
-  const otherSchema = mastersSchemas[other.schemaKey]
+  const menuKey = kind.menuKey || schema.menuKey
+  const apiBase = kind.apiBase || schema.apiBase
+  const otherSchema = other ? mastersSchemas[other.schemaKey] : null
   const { user } = useAuth()
   const navigate = useNavigate()
-  const canAdd = can(user, schema.menuKey, 'add')
-  const canEdit = can(user, schema.menuKey, 'edit')
-  const canDelete = can(user, schema.menuKey, 'delete')
-  const canExport = can(user, schema.menuKey, 'export')
-  const canOpenOther = can(user, otherSchema.menuKey, 'view')
-  const canAddStatus = can(user, mastersSchemas['fs-emp-cur-status'].menuKey, 'add')
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const canAdd = !kind.noCreate && can(user, menuKey, 'add')
+  const canEdit = can(user, menuKey, 'edit')
+  const canDelete = !kind.noCreate && can(user, menuKey, 'delete')
+  const canExport = can(user, menuKey, 'export')
+  const canOpenOther = other ? can(user, other.menuKey || otherSchema.menuKey, 'view') : false
+  const canAddStatus = can(user, FS_KINDS.status.menuKey, 'add')
   const remoteFilters = useMemo(() => schema.fields.filter((f) => f.filterable && f.remote), [schema])
 
   const memKey = `masters.fs-${kindKey}`
-  const [filters, setFilters] = usePersistedState(`${memKey}.filters`, EMPTY_FILTERS)
+  const listRef = useRef(null)
+  const ret = useListReturn(memKey, listRef)
+  const [filters, setFilters] = usePersistedState(`${memKey}.filters`, kindKey === 'employee' ? EMPLOYEE_FILTERS : EMPTY_FILTERS)
   const [labels, setLabels] = usePersistedState(`${memKey}.labels`, {})
   const [query, setQuery] = usePersistedState(`${memKey}.query`, '')
   const [rows, setRows] = useState([])
   const [totalCount, setTotalCount] = useState(0)
-  const [page, setPage] = useState(1)
+  const colCount = kind.columns.length + (kind.noStatus ? 1 : 2) // the columns, the Status pill (when the page has one) and the row buttons
+  const paged = Boolean(kind.paged) // numbered pages with Previous / Next, not a list that grows as you scroll
+  const [page, setPage] = useState(() => (kind.paged ? (ret.restoredPage ?? 1) : 1))
+  const [pageSize, setPageSize] = usePersistedState(`${memKey}.pageSize`, 50)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -68,8 +80,6 @@ export default function FsListPage({ kind: kindKey }) {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const listRef = useRef(null)
-  const ret = useListReturn(memKey, listRef)
   const firstLoadRef = useRef(true)
   const requestIdRef = useRef(0)
   const timerRef = useRef(null)
@@ -89,7 +99,8 @@ export default function FsListPage({ kind: kindKey }) {
     else setLoading(true)
     const params = buildParams()
     params.set('page', String(pageNum))
-    return apiFetch(`${schema.apiBase}?${params}`)
+    if (paged) params.set('page_size', String(pageSize))
+    return apiFetch(`${apiBase}?${params}`)
       .then((r) => r.json())
       .then((data) => {
         if (thisRequest !== requestIdRef.current) return false
@@ -108,6 +119,7 @@ export default function FsListPage({ kind: kindKey }) {
   }
 
   useEffect(() => {
+    if (paged) return undefined // numbered pages load in the effect below
     clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => {
       if (firstLoadRef.current) {
@@ -120,23 +132,48 @@ export default function FsListPage({ kind: kindKey }) {
     }, 300)
     return () => clearTimeout(timerRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, filters])
+  }, [query, filters, paged])
+
+  useEffect(() => {
+    if (!paged) return undefined
+    const timer = setTimeout(() => {
+      if (listRef.current) listRef.current.scrollTop = 0
+      loadPage(page, false)
+    }, 300)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paged, query, filters, page, pageSize])
 
   function handleScroll(e) {
     const el = e.currentTarget
-    if (loadingMore || !hasMore) return
+    if (paged || loadingMore || !hasMore) return
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 200) loadPage(page + 1, true)
   }
 
   function setFilter(name, value, label) {
     setFilters((prev) => ({ ...prev, [name]: value || '' }))
+    setPage(1)
     setLabels((prev) => ({ ...prev, [name]: label || '' }))
   }
+
+  // Opened from an employee (?employee=<id>&name=…): list only that person's rows, until the chip is cleared
+  useEffect(() => {
+    const employee = searchParams.get('employee')
+    if (!kind.byEmployee || !employee) return
+    const name = searchParams.get('name') || ''
+    queueMicrotask(() => {
+      setFilters((prev) => ({ ...prev, fs_emp: employee }))
+      setLabels((prev) => ({ ...prev, fs_emp: name }))
+      setPage(1)
+      navigate(location.pathname, { replace: true })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function handleExport() {
     setExporting(true)
     try {
-      const res = await apiFetch(`${schema.apiBase}export/?${buildParams()}`)
+      const res = await apiFetch(`${apiBase}export/?${buildParams()}`)
       if (!res.ok) return toast.error("Couldn't export the list. Please try again.")
       const url = URL.createObjectURL(await res.blob())
       const a = document.createElement('a')
@@ -153,7 +190,7 @@ export default function FsListPage({ kind: kindKey }) {
     if (!deleteTarget) return
     setDeleting(true)
     try {
-      const res = await apiFetch(`${schema.apiBase}${kind.idOf(deleteTarget)}/`, { method: 'DELETE' })
+      const res = await apiFetch(`${apiBase}${kind.idOf(deleteTarget)}/`, { method: 'DELETE' })
       if (res.status === 204) {
         setRows((prev) => prev.filter((r) => kind.idOf(r) !== kind.idOf(deleteTarget)))
         setTotalCount((c) => Math.max(0, c - 1))
@@ -174,19 +211,23 @@ export default function FsListPage({ kind: kindKey }) {
     else navigate(other.editPath(kind.idOf(r)))
   }
 
-  if (!can(user, schema.menuKey, 'view')) return <AccessDenied />
+  if (!can(user, menuKey, 'view')) return <AccessDenied />
 
   const OtherIcon = kindKey === 'employee' ? UserCheck : UserRound
   const otherTitle = kindKey === 'employee' ? 'Open this employee’s status' : 'Open this employee’s record'
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className={`flex flex-col gap-3 ${paged ? '' : 'h-full'}`}>
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-3">
         <label className="flex min-w-[220px] flex-1 flex-col gap-1">
           <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Search</span>
           <div className="relative">
             <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder={kind.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} className="h-9 pl-8" />
+            <Input placeholder={kind.searchPlaceholder} value={query} onChange={(e) => {
+                setQuery(e.target.value)
+                setPage(1)
+              }}
+              className="h-9 pl-8" />
           </div>
         </label>
         {remoteFilters.map((f) => (
@@ -200,20 +241,48 @@ export default function FsListPage({ kind: kindKey }) {
             />
           </div>
         ))}
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Status</span>
-          <select
-            value={filters.active || ''}
-            onChange={(e) => setFilter('active', e.target.value)}
-            className="h-9 w-[110px] rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50"
+        {(kind.extraFilters || []).map((f) => (
+          <label key={f.name} className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{f.label}</span>
+            <select
+              value={filters[f.name] || ''}
+              onChange={(e) => setFilter(f.name, e.target.value)}
+              className="h-9 w-[150px] rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50"
+            >
+              {f.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        {filters.fs_emp && (
+          <button
+            type="button"
+            onClick={() => setFilter('fs_emp', '')}
+            title="Show everyone"
+            className="h-9 rounded-lg border border-input px-3 text-sm text-foreground hover:bg-muted"
           >
-            {ACTIVE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            {labels.fs_emp || 'One employee'} ✕
+          </button>
+        )}
+        {!kind.noStatus && (
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Status</span>
+            <select
+              value={filters.active || ''}
+              onChange={(e) => setFilter('active', e.target.value)}
+              className="h-9 w-[110px] rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50"
+            >
+              {ACTIVE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {canExport && (
           <Button size="lg" variant="outline" onClick={handleExport} disabled={exporting}>
             {exporting ? 'Exporting…' : 'Export'}
@@ -226,26 +295,28 @@ export default function FsListPage({ kind: kindKey }) {
         )}
       </div>
 
-      <div ref={listRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-auto rounded-2xl border border-border bg-card">
+      {/* numbered pages: one card, the table and its Prev / Next together, the page itself scrolls (as on the Offer Letter page); otherwise the list scrolls inside */}
+      <div className={paged ? 'overflow-hidden rounded-2xl border border-border bg-card' : 'flex min-h-0 flex-1 flex-col'}>
+      <div ref={listRef} onScroll={handleScroll} className={paged ? 'overflow-x-auto' : 'min-h-0 flex-1 overflow-auto rounded-2xl border border-border bg-card'}>
         <table className="w-full border-collapse text-sm">
-          <thead className="sticky top-0 z-10 bg-card">
+          <thead className={paged ? '' : 'sticky top-0 z-10 bg-card'}>
             <tr className="border-b border-border">
               {kind.columns.map((c) => (
                 <th key={c.label} className="px-3 py-2.5 text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">{c.label}</th>
               ))}
-              <th className="px-3 py-2.5 text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Status</th>
+              {!kind.noStatus && <th className="px-3 py-2.5 text-left text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Status</th>}
               <th />
             </tr>
           </thead>
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={kind.columns.length + 2} className="p-6 text-center text-sm text-muted-foreground"><RigLoading /></td>
+                <td colSpan={colCount} className="p-6 text-center text-sm text-muted-foreground"><RigLoading /></td>
               </tr>
             )}
             {!loading && rows.length === 0 && (
               <tr>
-                <td colSpan={kind.columns.length + 2} className="p-6 text-center text-sm text-muted-foreground">No records found.</td>
+                <td colSpan={colCount} className="p-6 text-center text-sm text-muted-foreground">No records found.</td>
               </tr>
             )}
             {rows.map((r, idx) => {
@@ -258,15 +329,17 @@ export default function FsListPage({ kind: kindKey }) {
                     {kind.columns.map((c) => (
                       <td key={c.label} className={`px-3 py-2.5 ${c.bold ? 'font-medium' : ''}`}>{c.render(r)}</td>
                     ))}
-                    <td className="px-3 py-2.5">
-                      <span
-                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          kind.activeOf(r) ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400' : 'bg-muted text-muted-foreground'
-                        }`}
-                      >
-                        {kind.activeOf(r) ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
+                    {!kind.noStatus && (
+                      <td className="px-3 py-2.5">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            kind.activeOf(r) ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400' : 'bg-muted text-muted-foreground'
+                          }`}
+                        >
+                          {kind.activeOf(r) ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                    )}
                     <td className="px-2 py-2.5">
                       <div className="flex items-center justify-end gap-1">
                         {canOpenOther && (
@@ -306,13 +379,18 @@ export default function FsListPage({ kind: kindKey }) {
                   </tr>
                   {open && (
                     <tr className={`${zebra} border-b border-border/60`}>
-                      <td colSpan={kind.columns.length + 2} className="px-5 py-4">
+                      <td colSpan={colCount} className="px-5 py-4">
                         <div className="mb-3 flex flex-wrap items-center gap-2">
                           {(
                             <Button size="sm" variant="outline" onClick={() => ret.open(navigate, kind.editPath(id), page)}>
                               <RowOpenIcon canEdit={canEdit} className="h-3.5 w-3.5" />
                               {canEdit ? 'Edit' : 'Open'}
                             </Button>
+                          )}
+                          {kind.fileOf?.(r) && (
+                            <MediaLink url={kind.fileOf(r)}>
+                              <span className="inline-flex h-8 items-center rounded-lg border border-input px-3 text-sm font-medium hover:bg-muted">Preview file</span>
+                            </MediaLink>
                           )}
                           {canOpenOther && (
                             <Button size="sm" variant="outline" onClick={(e) => goOther(r, e)}>
@@ -334,11 +412,48 @@ export default function FsListPage({ kind: kindKey }) {
             })}
             {loadingMore && (
               <tr>
-                <td colSpan={kind.columns.length + 2} className="p-3 text-center text-xs text-muted-foreground"><RigLoading more /></td>
+                <td colSpan={colCount} className="p-3 text-center text-xs text-muted-foreground"><RigLoading more /></td>
               </tr>
             )}
           </tbody>
         </table>
+      </div>
+
+      {paged && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            Rows per page
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value))
+                setPage(1)
+              }}
+              className="h-8 rounded-lg border border-input bg-transparent px-2 text-xs text-foreground outline-none focus:border-ring"
+            >
+              {[25, 50, 75, 100].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {totalCount ? `Showing ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, totalCount)} of ${totalCount.toLocaleString()}` : ''}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+              ‹ Prev
+            </Button>
+            <span className="px-2 text-xs text-muted-foreground">
+              Page {page} of {Math.max(1, Math.ceil(totalCount / pageSize))}
+            </span>
+            <Button size="sm" variant="outline" disabled={page >= Math.ceil(totalCount / pageSize)} onClick={() => setPage((p) => p + 1)}>
+              Next ›
+            </Button>
+          </div>
+        </div>
+      )}
       </div>
 
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>

@@ -27,9 +27,15 @@ const MAIL_OPTIONS = [
   { value: 'sent', label: 'Sent' },
 ]
 const MAIL_STYLE = {
-  Sent: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400',
-  Resent: 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
   'Not sent': 'bg-muted text-muted-foreground',
+  Sent: 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
+  Opened: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
+  Signed: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400',
+  'Accepted offline': 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400',
+  Declined: 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400',
+  'Link expired': 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
+  Locked: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
+  'Link cancelled': 'bg-muted text-muted-foreground',
 }
 const RESPONSE_STYLE = {
   A: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400',
@@ -165,7 +171,7 @@ export default function PrintOfferLettersPage() {
     })
   }
 
-  // Each selected applicant gets his own mail with his own letter. Mail is not configured yet: the server still checks every letter and says which would go.
+  // Each selected applicant gets his own mail with his own letter and his own signing link; the server checks every letter first and answers for each one.
   async function sendBulk() {
     setSending(true)
     try {
@@ -353,9 +359,9 @@ export default function PrintOfferLettersPage() {
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Send mail to {selectedList.length} applicant{selectedList.length === 1 ? '' : 's'}</DialogTitle>
-            <DialogDescription>Each applicant gets his own mail with his own offer letter attached. Letters that cannot be mailed are skipped.</DialogDescription>
+            <DialogDescription>Each applicant gets his own mail with his own offer letter attached and a link to read, sign and accept it online. Letters that cannot be mailed are skipped.</DialogDescription>
           </DialogHeader>
-          {mailResult?.error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{mailResult.error} Nothing was sent.</p>}
+          {mailResult?.error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{mailResult.error}</p>}
           <div className="max-h-80 overflow-auto rounded-lg border border-border">
             {selectedList.map((x) => {
               const result = mailResult?.results?.find((r) => r.id === x.id)

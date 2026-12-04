@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import Login from '@/routes/Login'
 import Home from '@/routes/Home'
 import NotFound from '@/routes/NotFound'
@@ -9,6 +9,12 @@ import MastersRoute from '@/routes/MastersRoute'
 const FsListPage = lazy(() => import('@/routes/masters/fs/FsListPage'))
 const FsFormPage = lazy(() => import('@/routes/masters/fs/FsFormPage'))
 import AppShell from '@/components/layout/AppShell'
+
+// An old Masters address for a record that now lives under Rig Personnel (bookmarks, old links).
+function MovedRecord({ to }) {
+  const { id } = useParams()
+  return <Navigate to={`${to}/${id}`} replace />
+}
 const UserRights = lazy(() => import('@/routes/admin/UserRights'))
 const UserManagement = lazy(() => import('@/routes/admin/UserManagement'))
 const AuditTrail = lazy(() => import('@/routes/admin/AuditTrail'))
@@ -41,12 +47,15 @@ const CandidateEvaluationsListPage = lazy(() => import('@/routes/hr/CandidateEva
 const CandidateEvaluationPage = lazy(() => import('@/routes/hr/CandidateEvaluationPage'))
 const PrintOfferLettersPage = lazy(() => import('@/routes/hr/PrintOfferLettersPage'))
 const PrintOfferLetterPage = lazy(() => import('@/routes/hr/PrintOfferLetterPage'))
+const EmployeesPage = lazy(() => import('@/routes/hr/EmployeesPage'))
+const EmployeeFormPage = lazy(() => import('@/routes/hr/EmployeeFormPage'))
 const OfferLettersPage = lazy(() => import('@/routes/hr/OfferLettersPage'))
 const OfferLetterFormPage = lazy(() => import('@/routes/hr/OfferLetterFormPage'))
 const ApplicantsPage = lazy(() => import('@/routes/hr/ApplicantsPage'))
 const ApplicantFormPage = lazy(() => import('@/routes/hr/ApplicantFormPage'))
 const CandidateInvitesPage = lazy(() => import('@/routes/hr/CandidateInvitesPage'))
 const JoinPage = lazy(() => import('@/routes/public/JoinPage'))
+const OfferPage = lazy(() => import('@/routes/public/OfferPage'))
 const ItAssetsPage = lazy(() => import('@/routes/itasset/ItAssetsPage'))
 const ItAssetFormPage = lazy(() => import('@/routes/itasset/ItAssetFormPage'))
 const ItAssetHoldersPage = lazy(() => import('@/routes/itasset/ItAssetHoldersPage'))
@@ -120,6 +129,8 @@ function App() {
       {/* The public candidate form: no sign-in, outside the app shell. */}
       <Route path="/join/preview" element={<Suspense fallback={null}><JoinPage preview /></Suspense>} />
       <Route path="/join/:token" element={<Suspense fallback={null}><JoinPage /></Suspense>} />
+      <Route path="/offer/preview" element={<Suspense fallback={null}><OfferPage preview /></Suspense>} />
+      <Route path="/offer/:token" element={<Suspense fallback={null}><OfferPage /></Suspense>} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route path="/" element={<Home />} />
@@ -151,16 +162,30 @@ function App() {
               path="/masters/fs-catg-to-rig-type-mapping"
               element={<FsCatgToRigTypeMappingPage />}
             />
-            <Route path="/masters/fs-employees" element={<FsListPage kind="employee" />} />
-            <Route path="/masters/fs-employees/new" element={<FsFormPage key="employee-new" kind="employee" />} />
-            <Route path="/masters/fs-employees/:id/edit" element={<FsFormPage key="employee-edit" kind="employee" />} />
-            <Route path="/masters/fs-emp-cur-status" element={<FsListPage kind="status" />} />
-            <Route path="/masters/fs-emp-cur-status/new" element={<FsFormPage key="status-new" kind="status" />} />
-            <Route path="/masters/fs-emp-cur-status/:id/edit" element={<FsFormPage key="status-edit" kind="status" />} />
+            <Route path="/masters/fs-employees" element={<Navigate to="/rig-personnel/fs-employee" replace />} />
+            <Route path="/masters/fs-emp-cur-status" element={<Navigate to="/rig-personnel/fs-employee-status" replace />} />
+            <Route path="/masters/fs-employees/:id/edit" element={<MovedRecord to="/rig-personnel/fs-employee" />} />
+            <Route path="/masters/fs-emp-cur-status/:id/edit" element={<MovedRecord to="/rig-personnel/fs-employee-status" />} />
             <Route path="/masters/:slug" element={<MasterCrudPage />} />
           </Route>
           <Route path="/rig-personnel/print-offer-letters" element={<PrintOfferLettersPage />} />
           <Route path="/rig-personnel/print-offer-letters/:id" element={<PrintOfferLetterPage />} />
+          <Route path="/rig-personnel/employees" element={<EmployeesPage />} />
+          <Route path="/rig-personnel/employees/:id" element={<EmployeeFormPage />} />
+          <Route path="/rig-personnel/fs-employee" element={<FsListPage kind="employee" />} />
+          <Route path="/rig-personnel/fs-employee/:id" element={<FsFormPage key="employee-edit" kind="employee" />} />
+          <Route path="/rig-personnel/fs-employee-status" element={<FsListPage kind="status" />} />
+          <Route path="/rig-personnel/fs-employee-status/new" element={<FsFormPage key="status-new" kind="status" />} />
+          <Route path="/rig-personnel/fs-employee-status/:id" element={<FsFormPage key="status-edit" kind="status" />} />
+          <Route path="/rig-personnel/fs-relations" element={<FsListPage kind="relation" />} />
+          <Route path="/rig-personnel/fs-relations/new" element={<FsFormPage key="relation-new" kind="relation" />} />
+          <Route path="/rig-personnel/fs-relations/:id" element={<FsFormPage key="relation-edit" kind="relation" />} />
+          <Route path="/rig-personnel/fs-certificates" element={<FsListPage kind="certificate" />} />
+          <Route path="/rig-personnel/fs-certificates/new" element={<FsFormPage key="certificate-new" kind="certificate" />} />
+          <Route path="/rig-personnel/fs-certificates/:id" element={<FsFormPage key="certificate-edit" kind="certificate" />} />
+          <Route path="/rig-personnel/fs-prv-rig-exp" element={<FsListPage kind="prvRigExp" />} />
+          <Route path="/rig-personnel/fs-prv-rig-exp/new" element={<FsFormPage key="prvrigexp-new" kind="prvRigExp" />} />
+          <Route path="/rig-personnel/fs-prv-rig-exp/:id" element={<FsFormPage key="prvrigexp-edit" kind="prvRigExp" />} />
           <Route path="/rig-personnel/offer-letters" element={<OfferLettersPage />} />
           <Route path="/rig-personnel/offer-letters/new" element={<OfferLetterFormPage />} />
           <Route path="/rig-personnel/offer-letters/:id/edit" element={<OfferLetterFormPage />} />

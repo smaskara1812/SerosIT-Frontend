@@ -29,7 +29,7 @@ const PAGE_STEP = 100
 
 // The KPI cards are narrow, so each carries a one-word label and the rest in its sub-line.
 const CARD_TEXT = {
-  certificate: { label: 'Certificates', sub: 'overdue' },
+  certificate: { label: 'Rig certificates', sub: 'overdue' },
   survey: { label: 'Surveys', sub: 'overdue' },
   activity: { label: 'Activities', sub: 'overdue' },
   incident_action: { label: 'Incident', sub: 'actions overdue' },

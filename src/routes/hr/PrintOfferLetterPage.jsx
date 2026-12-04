@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
+import JourneyStrip from '@/components/JourneyStrip'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -7,10 +8,12 @@ import { can } from '@/lib/permissions'
 import { Button } from '@/components/ui/button'
 import AccessDenied from '@/components/AccessDenied'
 import RigLoading from '@/components/RigLoading'
-import { AlertTriangle, FileText, History, Mail } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { AcceptanceSummary } from './AcceptanceSummary'
+import { AlertTriangle, FileText, Mail, Unlink } from 'lucide-react'
 
-// Print Offer Letter: one approved letter, read-only, with the button that opens it as a PDF. Sending the letter by mail is planned: Send mail answers that it is not
-// configured yet, and Mail status waits for it.
+// Print Offer Letter: one approved letter, read-only, with the button that opens it as a PDF and the buttons that mail it to the applicant. The mail carries the PDF and a
+// link on which the applicant reads, signs and accepts online (backend hr/offer_acceptance.py); this page shows what became of it.
 
 const MENU_KEY = 'hr.fs_offer_letter_print'
 const BASE = '/api/hr/fs-offer-letter-print/'
@@ -43,6 +46,8 @@ export default function PrintOfferLetterPage() {
   const [notFound, setNotFound] = useState(false)
   const [letterhead, setLetterhead] = useState(true)
   const [opening, setOpening] = useState(false)
+  const [confirm, setConfirm] = useState(null) // 'send' | 'cancel'
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -83,10 +88,34 @@ export default function PrintOfferLetterPage() {
     }
   }
 
+  // Send mail (or Send again): the applicant gets his letter and a new signing link; an older link stops working.
   async function sendMail() {
-    const res = await apiFetch(`${BASE}${id}/send-mail/`, { method: 'POST' })
-    const data = await res.json().catch(() => ({}))
-    toast.error(data.error || 'Sending the offer letter by mail is not configured yet.')
+    setBusy(true)
+    try {
+      const res = await apiFetch(`${BASE}${id}/send-mail/`, { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) return toast.error(data.error || "Couldn't send the offer letter")
+      toast.success(`Offer letter sent to ${letter.applicant_email}`)
+      const fresh = await apiFetch(`${BASE}${id}/`)
+      if (fresh.ok) setLetter(await fresh.json())
+    } finally {
+      setBusy(false)
+      setConfirm(null)
+    }
+  }
+
+  async function cancelLink() {
+    setBusy(true)
+    try {
+      const res = await apiFetch(`${BASE}${id}/cancel-link/`, { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) return toast.error(data.error || "Couldn't cancel the link")
+      toast.success('The signing link was cancelled')
+      setLetter(data)
+    } finally {
+      setBusy(false)
+      setConfirm(null)
+    }
   }
 
   if (notFound) return <Navigate to={LIST} replace />
@@ -104,6 +133,7 @@ export default function PrintOfferLetterPage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 pb-16">
+      <JourneyStrip applicantId={id} reloadKey={letter?.offer_letter_status} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-bold text-foreground">{heading}</h1>
@@ -124,14 +154,20 @@ export default function PrintOfferLetterPage() {
           With letterhead (header and footer)
         </label>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={sendMail}>
-            <Mail className="h-4 w-4" /> Send mail
-          </Button>
-          <Button variant="outline" disabled title="Planned: shows when the letter was mailed and whether it was delivered">
-            <History className="h-4 w-4" /> Mail status
+          {['sent', 'opened', 'locked'].includes(letter.acceptance?.key) && (
+            <Button variant="outline" disabled={busy} onClick={() => setConfirm('cancel')} title="The applicant can no longer use the link in his mail">
+              <Unlink className="h-4 w-4" /> Cancel link
+            </Button>
+          )}
+          <Button variant="outline" disabled={busy || letter.mail_problems.length > 0} onClick={() => setConfirm('send')} title={letter.mail_problems.join(' ')}>
+            <Mail className="h-4 w-4" /> {letter.acceptance?.key === 'not_sent' ? 'Send mail' : 'Send again'}
           </Button>
         </div>
       </div>
+
+      {letter.mail_problems.length > 0 && letter.print_problems.length === 0 && (
+        <p className="text-sm text-muted-foreground">Cannot be mailed: {letter.mail_problems.join(' ')}</p>
+      )}
 
       {letter.print_problems.length > 0 && (
         <div className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
@@ -242,6 +278,11 @@ export default function PrintOfferLetterPage() {
         </Item>
       </Section>
 
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <h2 className="mb-3 text-[11px] font-bold tracking-widest text-muted-foreground uppercase">Offer acceptance</h2>
+        <AcceptanceSummary acceptance={letter.acceptance} letterId={letter.fs_new_appl} canOpenFiles />
+      </div>
+
       <Section title="Status">
         <Item label="Created by">{letter.created_by_name}</Item>
         <Item label="Approved by">{letter.approved_by_name ? `${letter.approved_by_name} on ${dmy(letter.l1_approval_dt)}` : ''}</Item>
@@ -257,6 +298,27 @@ export default function PrintOfferLetterPage() {
           )}
         </Item>
       </Section>
+
+      <Dialog open={Boolean(confirm)} onOpenChange={(o) => !o && !busy && setConfirm(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{confirm === 'send' ? (letter.acceptance?.key === 'not_sent' ? 'Send the offer letter?' : 'Send the offer letter again?') : 'Cancel the signing link?'}</DialogTitle>
+            <DialogDescription>
+              {confirm === 'send'
+                ? `${letter.applicant_name} will get an e-mail at ${letter.applicant_email} with the offer letter attached and a link to read, sign and accept it online.${letter.acceptance?.key === 'not_sent' ? '' : ' The link sent before stops working.'}`
+                : 'The applicant will no longer be able to accept with the link in his mail. You can send the letter again afterwards.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="secondary" disabled={busy} onClick={() => setConfirm(null)}>
+              Back
+            </Button>
+            <Button variant={confirm === 'cancel' ? 'destructive' : 'default'} disabled={busy} onClick={confirm === 'send' ? sendMail : cancelLink}>
+              {busy ? 'Working…' : confirm === 'send' ? 'Send' : 'Cancel the link'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

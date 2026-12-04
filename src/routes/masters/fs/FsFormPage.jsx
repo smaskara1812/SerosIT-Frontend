@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -12,10 +12,11 @@ import AccessDenied from '@/components/AccessDenied'
 import { buildFieldErrors, formatApiError, scrollToFirstFieldError, showFormError } from '@/lib/errors'
 import { FieldFrame } from '@/components/FieldFrame'
 import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
-import { UserCheck, UserRound } from 'lucide-react'
+import { Award, Briefcase, UserCheck, UserRound, Users } from 'lucide-react'
 import { FS_KINDS } from './fsKinds'
 import { openEmployeeStatus } from './openStatus'
 import RigLoading from '@/components/RigLoading'
+import MediaLink from '@/components/MediaLink'
 
 // Fields in the order the schema declares them, grouped by their `section`.
 function groupBySection(fields) {
@@ -32,30 +33,89 @@ function groupBySection(fields) {
   return sections
 }
 
-const NULLABLE_TYPES = new Set(['date', 'number', 'select', 'select-remote', 'search-remote'])
+const NULLABLE_TYPES = new Set(['date', 'number', 'select', 'select-remote', 'search-remote', 'period'])
+
+const FILE_ACCEPT = '.pdf,.jpg,.jpeg,.png'
+const FILE_MAX_MB = 5
+
+// A file chosen now and sent right after the record is saved (the record needs to exist for the file to be filed under it).
+function PendingFileField({ field, form, file, onPick, disabled }) {
+  const inputRef = useRef(null)
+  const url = form[field.urlField]
+  function handleChange(e) {
+    const chosen = e.target.files?.[0]
+    e.target.value = ''
+    if (!chosen) return
+    if (chosen.size > FILE_MAX_MB * 1024 * 1024) return toast.error(`The file is over ${FILE_MAX_MB} MB.`)
+    onPick(chosen)
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => inputRef.current?.click()}>
+          {file || url ? 'Replace file' : 'Choose file'}
+        </Button>
+        {file ? (
+          <span className="truncate text-sm text-foreground">{file.name} <span className="text-muted-foreground">(saved with the record)</span></span>
+        ) : url ? (
+          <MediaLink url={url} className="text-sm text-primary underline underline-offset-2">Preview</MediaLink>
+        ) : (
+          <span className="text-sm text-muted-foreground">No file</span>
+        )}
+      </div>
+      {!file && url && form.file_state === 'stale' && (
+        <p className="text-xs text-amber-600 dark:text-amber-400">This file is out of date: the valid-until date changed. Upload the renewed certificate.</p>
+      )}
+      <input ref={inputRef} type="file" accept={FILE_ACCEPT} className="hidden" onChange={handleChange} />
+    </div>
+  )
+}
+
+// From / To of a previous-experience row: a day, a month or a year picker following the row's Date Format.
+const YESTERDAY = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+const THIS_YEAR = new Date().getFullYear()
+
+function PeriodField({ value, format, onChange, disabled }) {
+  const thisYear = THIS_YEAR
+  const cls = 'h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring disabled:opacity-50'
+  if (format === 'M') {
+    return <input type="month" className={cls} disabled={disabled} value={value ? String(value).slice(0, 7) : ''} onChange={(e) => onChange(e.target.value ? `${e.target.value}-01` : '')} />
+  }
+  if (format === 'Y') {
+    return (
+      <input type="number" className={cls} disabled={disabled} min={1950} max={thisYear - 1} placeholder="YYYY" value={value ? String(value).slice(0, 4) : ''}
+        onChange={(e) => onChange(e.target.value.length === 4 ? `${e.target.value}-01-01` : '')} />
+    )
+  }
+  return <input type="date" className={cls} disabled={disabled} max={YESTERDAY} value={value ? String(value).slice(0, 10) : ''} onChange={(e) => onChange(e.target.value)} />
+}
 
 // The form page for FS Employee and FS Employee Status — same sectioned
 // layout as the IT Asset form, with a header shortcut across to the other
 // FS page when the user may open it.
 export default function FsFormPage({ kind: kindKey }) {
   const kind = FS_KINDS[kindKey]
-  const other = FS_KINDS[kind.other]
+  const other = kind.other ? FS_KINDS[kind.other] : null
   const schema = mastersSchemas[kind.schemaKey]
-  const sections = groupBySection(schema.fields)
+  const menuKey = kind.menuKey || schema.menuKey
+  const apiBase = kind.apiBase || schema.apiBase
   const { id } = useParams()
   const [searchParams] = useSearchParams()
   const isEdit = Boolean(id)
   const navigate = useNavigate()
   const { user } = useAuth()
-  const canWrite = can(user, schema.menuKey, isEdit ? 'edit' : 'add')
-  const canOpenOther = can(user, mastersSchemas[other.schemaKey].menuKey, 'view')
-  const canAddStatus = can(user, mastersSchemas['fs-emp-cur-status'].menuKey, 'add')
+  const canWrite = can(user, menuKey, isEdit ? 'edit' : 'add')
+  const canOpenOther = other ? can(user, other.menuKey, 'view') : false
+  const canAddStatus = can(user, FS_KINDS.status.menuKey, 'add')
+  const canOpenRelations = kindKey === 'employee' && can(user, FS_KINDS.relation.menuKey, 'view')
+  const canOpenPrevExp = kindKey === 'employee' && can(user, FS_KINDS.prvRigExp.menuKey, 'view')
+  const canOpenCertificates = kindKey === 'employee' && can(user, FS_KINDS.certificate.menuKey, 'view')
 
   // A new status can be started from an employee (?employee=<id>&name=…).
   const prefill = () => {
     const form = emptyForm(schema)
     const employee = searchParams.get('employee')
-    if (kindKey === 'status' && employee) {
+    if ((kindKey === 'status' || kind.byEmployee) && employee) {
       form.fs_emp = Number(employee)
       form.fs_emp_name = searchParams.get('name') || ''
     }
@@ -63,6 +123,8 @@ export default function FsFormPage({ kind: kindKey }) {
   }
 
   const [form, setForm] = useState(prefill)
+  const [pendingFile, setPendingFile] = useState(null)
+  const isVisible = (f) => !(f.editOnly && !isEdit) && (!f.showWhen || String(form[f.showWhen.field] ?? '') === String(f.showWhen.equals))
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -77,7 +139,7 @@ export default function FsFormPage({ kind: kindKey }) {
     setLoading(true)
     setNotFound(false)
     setSnapshot(null)
-    apiFetch(`${schema.apiBase}${id}/`)
+    apiFetch(`${apiBase}${id}/`)
       .then((r) => {
         if (!r.ok) throw new Error('not found')
         return r.json()
@@ -91,10 +153,26 @@ export default function FsFormPage({ kind: kindKey }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEdit])
 
+  // A photo is saved on its own the moment it is chosen: take over just its keys so anything half-typed stays as it is.
+  function applyPhoto(data) {
+    const keys = schema.fields.filter((f) => f.type === 'photo').flatMap((f) => [f.name, f.urlField])
+    const pick = (obj) => Object.fromEntries(keys.map((k) => [k, obj[k]]))
+    setForm((prev) => ({ ...prev, ...pick(data) }))
+    setSnapshot((prev) => {
+      try {
+        return JSON.stringify({ ...JSON.parse(prev), ...pick(data) })
+      } catch {
+        return prev
+      }
+    })
+  }
+
   const heading = isEdit ? kind.nameOf(form) || `Edit ${kind.title}` : `New ${kind.title}`
 
   function handleChange(f, v, raw) {
     const next = { ...form, [f.name]: v }
+    // Changing the Date Format clears the From / To already typed (they mean something different in the other format).
+    for (const reset of f.resetOnChange || []) next[reset] = ''
     if (f.derives && raw) {
       for (const [target, source] of Object.entries(f.derives)) next[target] = raw[source]
     }
@@ -109,9 +187,10 @@ export default function FsFormPage({ kind: kindKey }) {
     try {
       const payload = { ...form }
       for (const f of schema.fields) {
-        if (payload[f.name] === '' && NULLABLE_TYPES.has(f.type || 'text')) payload[f.name] = null
+        if (f.type === 'pending-file') delete payload[f.name]
+        else if (payload[f.name] === '' && NULLABLE_TYPES.has(f.type || 'text')) payload[f.name] = null
       }
-      const res = await apiFetch(isEdit ? `${schema.apiBase}${id}/` : schema.apiBase, {
+      const res = await apiFetch(isEdit ? `${apiBase}${id}/` : apiBase, {
         method: isEdit ? 'PATCH' : 'POST',
         body: JSON.stringify(payload),
       })
@@ -122,11 +201,26 @@ export default function FsFormPage({ kind: kindKey }) {
         scrollToFirstFieldError()
         return
       }
+      let saved = data
+      let fileFailed = false
+      if (pendingFile) {
+        const body = new FormData()
+        body.append('file', pendingFile)
+        const up = await apiFetch(`${apiBase}${kind.idOf(data)}/file/`, { method: 'POST', body })
+        const upData = await up.json().catch(() => ({}))
+        if (up.ok) {
+          saved = upData
+          setPendingFile(null)
+        } else {
+          fileFailed = true
+          toast.error(`${upData.error || "The file couldn't be uploaded."} The record itself is saved.`)
+        }
+      }
       allowNextNavigation()
-      toast.success(isEdit ? 'Changes saved' : `${kind.nameOf(data)} created`)
+      if (!fileFailed) toast.success(isEdit ? 'Changes saved' : `${kind.nameOf(data)} created`)
       if (isEdit) {
-        setForm(data)
-        setSnapshot(JSON.stringify(data))
+        setForm(saved)
+        setSnapshot(JSON.stringify(saved))
       } else {
         navigate(kind.editPath(kind.idOf(data)), { replace: true })
       }
@@ -137,7 +231,14 @@ export default function FsFormPage({ kind: kindKey }) {
     }
   }
 
-  const hasChanges = snapshot !== null && JSON.stringify(form) !== snapshot
+  const savedValues = (() => {
+    try {
+      return snapshot ? JSON.parse(snapshot) : {}
+    } catch {
+      return {}
+    }
+  })()
+  const hasChanges = pendingFile !== null || (snapshot !== null && JSON.stringify(form) !== snapshot)
   const { dialog: leaveDialog, allowNextNavigation } = useUnsavedChanges(hasChanges, {
     onSave: canWrite && !saving && !loading ? handleSave : undefined,
   })
@@ -148,7 +249,7 @@ export default function FsFormPage({ kind: kindKey }) {
   }
 
   if (notFound) return <Navigate to={kind.listPath} replace />
-  if (!can(user, schema.menuKey, 'view')) return <AccessDenied />
+  if (!can(user, menuKey, 'view')) return <AccessDenied />
 
   const OtherIcon = kindKey === 'employee' ? UserCheck : UserRound
   const saveLabel = saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create'
@@ -156,12 +257,37 @@ export default function FsFormPage({ kind: kindKey }) {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4 pb-16">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-bold text-foreground">{heading}</h1>
+        <div className="flex items-center gap-3">
+          {(kind.noCreate || !other) && (
+            <Link to={kind.listPath} className="text-sm text-muted-foreground hover:text-foreground">
+              ‹ {kind.title}
+            </Link>
+          )}
+          <h1 className="text-lg font-bold text-foreground">{heading}</h1>
+        </div>
         <div className="flex items-center gap-2">
           {isEdit && canOpenOther && (
             <Button variant="outline" onClick={goOther}>
               <OtherIcon className="h-4 w-4" />
               {kindKey === 'employee' ? 'FS Employee Status' : 'FS Employee'}
+            </Button>
+          )}
+          {isEdit && canOpenCertificates && (
+            <Button variant="outline" onClick={() => navigate(`${FS_KINDS.certificate.listPath}?employee=${id}&name=${encodeURIComponent(kind.nameOf(form) || '')}`)}>
+              <Award className="h-4 w-4" />
+              Certificates
+            </Button>
+          )}
+          {isEdit && canOpenPrevExp && (
+            <Button variant="outline" onClick={() => navigate(`${FS_KINDS.prvRigExp.listPath}?employee=${id}&name=${encodeURIComponent(kind.nameOf(form) || '')}`)}>
+              <Briefcase className="h-4 w-4" />
+              Previous Experience
+            </Button>
+          )}
+          {isEdit && canOpenRelations && (
+            <Button variant="outline" onClick={() => navigate(`${FS_KINDS.relation.listPath}?employee=${id}&name=${encodeURIComponent(kind.nameOf(form) || '')}`)}>
+              <Users className="h-4 w-4" />
+              Relations
             </Button>
           )}
           {canWrite && (
@@ -180,7 +306,7 @@ export default function FsFormPage({ kind: kindKey }) {
       {loading ? (
         <p className="py-16 text-center text-sm text-muted-foreground"><RigLoading /></p>
       ) : (
-        sections.map((section) => (
+        groupBySection(schema.fields.filter(isVisible)).map((section) => (
           <div key={section.title} className="rounded-2xl border border-border bg-card p-5">
             <h2 className="mb-4 text-[11px] font-bold tracking-widest text-muted-foreground uppercase">{section.title}</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -191,14 +317,27 @@ export default function FsFormPage({ kind: kindKey }) {
                     {f.required && <span className="text-destructive"> *</span>}
                   </Label>
                   <FieldFrame error={fieldErrors[f.name]}>
+                    {f.type === 'pending-file' ? (
+                      <PendingFileField field={f} form={form} file={pendingFile} onPick={setPendingFile} disabled={!canWrite || (isEdit && form.fs_cert_active === 'N')} />
+                    ) : f.type === 'period' ? (
+                      <PeriodField value={form[f.name]} format={form.date_format || 'D'} onChange={(v) => handleChange(f, v)} disabled={!canWrite} />
+                    ) : f.type === 'order-select' ? (
+                      <select className="h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring disabled:opacity-50" disabled={!canWrite}
+                        value={form[f.name] ?? ''} onChange={(e) => handleChange(f, Number(e.target.value))}>
+                        {Array.from({ length: form.order_count || 1 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                    ) : (
                     <FormField
                       field={f}
                       value={form[f.name]}
                       onChange={(v, raw) => handleChange(f, v, raw)}
-                      disabled={!canWrite || f.readOnly || (f.lockOnEdit && isEdit)}
+                      disabled={!canWrite || f.readOnly || (f.lockWhenFilled && f.lockWhenFilled.some((n) => form[n] !== null && form[n] !== undefined && form[n] !== '')) || (f.lockOnEdit && isEdit) || (f.lockWhenSet && isEdit && Boolean(savedValues[f.name]))}
                       form={form}
                       recordId={isEdit ? id : null}
+                      apiBase={apiBase}
+                      onRecord={applyPhoto}
                     />
+                    )}
                   </FieldFrame>
                 </div>
               ))}

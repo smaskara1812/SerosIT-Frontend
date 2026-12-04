@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import JourneyStrip from '@/components/JourneyStrip'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -232,6 +233,7 @@ function ApplicantForm({ id }) {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 pb-16">
+      {isEdit && <JourneyStrip applicantId={id} reloadKey={`${record?.offer_sent}-${record?.fs_new_appl_status}`} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h1 className="text-lg font-bold text-foreground">{heading}</h1>
