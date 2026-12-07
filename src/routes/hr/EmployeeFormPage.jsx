@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { MonthYearSelect } from '@/components/PeriodSelects'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
@@ -95,11 +96,42 @@ const FORMATS = [{ value: 'D', label: 'Date' }, { value: 'M', label: 'Month' }, 
 const YESTERDAY = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
 const THIS_YEAR = new Date().getFullYear()
 
+// Keeps the digits being typed in its own text: the form only holds a date once the year is complete,
+// so showing the form's value would wipe a half-typed year.
+function YearInput({ value, onChange, disabled }) {
+  const [typed, setTyped] = useState(null) // null: show the saved year
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      maxLength={4}
+      className={INPUT}
+      disabled={disabled}
+      placeholder="YYYY"
+      value={typed ?? (value ? String(value).slice(0, 4) : '')}
+      onBlur={() => {
+        // "98" becomes 1998 and "07" becomes 2007: up to this year's last two digits means 20xx, above it 19xx.
+        if (typed && typed.length === 2) {
+          const n = Number(typed)
+          const full = n <= THIS_YEAR % 100 ? 2000 + n : 1900 + n
+          if (full >= 1950 && full <= THIS_YEAR) onChange(`${full}-01-01`)
+        }
+        setTyped(null)
+      }}
+      onChange={(e) => {
+        const v = e.target.value.replace(/\D/g, '').slice(0, 4)
+        setTyped(v)
+        onChange(v.length === 4 && Number(v) >= 1950 && Number(v) <= THIS_YEAR ? `${v}-01-01` : '')
+      }}
+    />
+  )
+}
+
 // From / To of an experience row: a day, a month or a year picker following the row's Date Format.
 function PeriodInput({ value, format, onChange, disabled }) {
-  if (format === 'M') return <input type="month" className={INPUT} disabled={disabled} value={value ? String(value).slice(0, 7) : ''} onChange={(e) => onChange(e.target.value ? `${e.target.value}-01` : '')} />
+  if (format === 'M') return <MonthYearSelect value={value ? String(value).slice(0, 7) : ''} onChange={(v) => onChange(v ? `${v}-01` : '')} disabled={disabled} minYear={1950} maxYear={THIS_YEAR} />
   if (format === 'Y') {
-    return <input type="number" className={INPUT} disabled={disabled} min={1950} max={THIS_YEAR} placeholder="YYYY" value={value ? String(value).slice(0, 4) : ''} onChange={(e) => onChange(e.target.value.length === 4 ? `${e.target.value}-01-01` : '')} />
+    return <YearInput value={value} onChange={onChange} disabled={disabled} />
   }
   return <input type="date" className={INPUT} disabled={disabled} max={YESTERDAY} value={value ? String(value).slice(0, 10) : ''} onChange={(e) => onChange(e.target.value)} />
 }

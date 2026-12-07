@@ -32,6 +32,9 @@ export default defineConfig(({ mode }) => ({
       },
     }),
   ],
+  // The PDF viewer on the public offer page is loaded lazily, so Vite would only find pdfjs-dist when someone first opens a letter, re-bundle it then and answer
+  // "504 Outdated Optimize Dep" (shown as "Importing a module script failed"). Bundling it up front avoids that.
+  optimizeDeps: { include: ['pdfjs-dist'] },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

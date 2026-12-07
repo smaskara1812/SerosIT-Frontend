@@ -109,6 +109,7 @@ const RigUtilisationDashboardPage = lazy(() => import('@/routes/dashboards/RigUt
 const DrillingPerformanceDashboardPage = lazy(() => import('@/routes/dashboards/DrillingPerformanceDashboardPage'))
 const FleetOperatingPicturePage = lazy(() => import('@/routes/dashboards/FleetOperatingPicturePage'))
 const ContractExposureDashboardPage = lazy(() => import('@/routes/dashboards/ContractExposureDashboardPage'))
+const EmployeeDashboardPage = lazy(() => import('@/routes/dashboards/EmployeeDashboardPage'))
 const ItAssetDashboardPage = lazy(() => import('@/routes/dashboards/ItAssetDashboardPage'))
 const NptAnalysisDashboardPage = lazy(() => import('@/routes/dashboards/NptAnalysisDashboardPage'))
 const IncidentDashboardPage = lazy(() => import('@/routes/dashboards/IncidentDashboardPage'))
@@ -274,6 +275,7 @@ function App() {
           <Route path="/dashboards/fleet-operating-picture" element={<FleetOperatingPicturePage />} />
           <Route path="/dashboards/contract-exposure" element={<ContractExposureDashboardPage />} />
           <Route path="/dashboards/it-asset-overview" element={<ItAssetDashboardPage />} />
+          <Route path="/dashboards/employee" element={<EmployeeDashboardPage />} />
           <Route path="/dashboards/npt-analysis" element={<NptAnalysisDashboardPage />} />
           <Route path="/dashboards/incident-dashboard" element={<IncidentDashboardPage />} />
           <Route path="/dashboards/compliance-radar" element={<ComplianceRadarPage />} />

@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import AccessDenied from '@/components/AccessDenied'
 import RigLoading from '@/components/RigLoading'
+import NoticeAudience from './NoticeAudience'
 import NoticeCard from '@/components/home/NoticeCard'
 
 const MENU_KEY = 'admin.notice_board'
@@ -50,18 +51,18 @@ function blankForm() {
   const today = localDateStr()
   const time = nowTime()
   return {
-    title: '', message: '', kind: 'I', link_label: '', link_url: '', is_pinned: false, is_published: true,
+    title: '', message: '', kind: 'I', link_label: '', link_url: '', is_pinned: false, is_published: true, audience: [],
     starts_date: today, starts_time: time, ends_date: addDays(today, 7), ends_time: time,
   }
 }
 
 function formFrom(n, { copy = false } = {}) {
-  if (copy) return { ...blankForm(), title: n.title, message: n.message, kind: n.kind, link_label: n.link_label || '', link_url: n.link_url || '', is_pinned: n.is_pinned === 'Y' }
+  if (copy) return { ...blankForm(), title: n.title, message: n.message, kind: n.kind, link_label: n.link_label || '', link_url: n.link_url || '', is_pinned: n.is_pinned === 'Y', audience: n.audience_items || [] }
   const s = splitNaiveDt(n.starts_at)
   const e = splitNaiveDt(n.ends_at)
   return {
     title: n.title, message: n.message, kind: n.kind, link_label: n.link_label || '', link_url: n.link_url || '',
-    is_pinned: n.is_pinned === 'Y', is_published: n.is_published === 'Y',
+    is_pinned: n.is_pinned === 'Y', is_published: n.is_published === 'Y', audience: n.audience_items || [],
     starts_date: s.date, starts_time: s.time, ends_date: e.date, ends_time: e.time,
   }
 }
@@ -71,6 +72,7 @@ function payloadFrom(f) {
     title: f.title.trim(), message: f.message.trim(), kind: f.kind,
     link_url: f.link_url.trim(), link_label: f.link_label.trim(),
     is_pinned: f.is_pinned ? 'Y' : 'N', is_published: f.is_published ? 'Y' : 'N',
+    audience: f.audience.map(({ type, value }) => ({ type, value })),
     starts_at: joinNaiveDt(f.starts_date, f.starts_time), ends_at: joinNaiveDt(f.ends_date, f.ends_time),
   }
 }
@@ -139,7 +141,7 @@ function NoticeForm({ open, onOpenChange, editing, initial, onSaved }) {
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{editing ? 'Edit notice' : 'New notice'}</DialogTitle>
-          <DialogDescription>It shows on the home page banner for everyone who signs in, between the start and the end you choose.</DialogDescription>
+          <DialogDescription>It shows on the home page banner between the start and the end you choose, to everyone or to the people you pick.</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-6 md:grid-cols-[1fr_20rem]">
@@ -204,6 +206,11 @@ function NoticeForm({ open, onOpenChange, editing, initial, onSaved }) {
                   </Button>
                 ))}
               </div>
+            </div>
+
+            <div className="rounded-xl border border-border p-3">
+              <NoticeAudience value={form.audience} onChange={(audience) => set({ audience })} />
+              {errors.audience && <p className="mt-1 text-xs text-destructive">{errors.audience}</p>}
             </div>
 
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -293,6 +300,16 @@ export default function NoticeBoardPage() {
     } else toast.error("Couldn't end the notice. Please try again.")
   }
 
+  // Draft <-> published without opening the form. Dates are not touched: a published notice shows when its dates say so.
+  async function setPublished(n, publish) {
+    const res = await apiFetch(`/api/admin/notices/${n.notice_id}/`, { method: 'PATCH', body: JSON.stringify({ is_published: publish ? 'Y' : 'N' }) })
+    if (res.ok) {
+      const data = await res.json().catch(() => null)
+      toast.success(!publish ? 'Moved to draft' : data?.status === 'scheduled' ? 'Published, shows from its start time' : data?.status === 'expired' ? 'Published, but its end time has passed' : 'Notice is live')
+      load()
+    } else toast.error("Couldn't change the notice. Please try again.")
+  }
+
   async function confirmDelete() {
     const n = deleting
     setDeleting(null)
@@ -352,6 +369,25 @@ export default function NoticeBoardPage() {
                     <div className="min-w-0 flex-1 basis-72">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${STATUS_STYLE[n.status]}`}>{STATUS_LABEL[n.status]}</span>
+                        {mayEdit && (
+                          <div role="group" aria-label="Draft or live" className="inline-flex overflow-hidden rounded-lg border border-border text-xs font-medium">
+                            {[[false, 'Draft'], [true, 'Live']].map(([publish, label]) => {
+                              const active = (n.is_published === 'Y') === publish
+                              return (
+                                <button
+                                  key={label}
+                                  type="button"
+                                  aria-pressed={active}
+                                  disabled={active}
+                                  onClick={() => setPublished(n, publish)}
+                                  className={`px-2.5 py-1 transition-colors ${active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                                >
+                                  {label}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
                         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                           <span className="h-2 w-2 rounded-full" style={{ background: kind.accent }} />
                           {kind.label}
@@ -366,6 +402,11 @@ export default function NoticeBoardPage() {
                         {shortNaive(n.starts_at)} → {shortNaive(n.ends_at)}
                         {n.posted_by ? ` · Posted by ${n.posted_by}` : ''}
                         {n.link_url ? ` · Links to ${n.link_url}` : ''}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">{n.audience_items?.length ? 'For: ' : 'For everyone'}</span>
+                        {n.audience_items?.length ? n.audience_items.map((a) => a.label).join(', ') : ''}
+                        {` · Reaches ${n.reach ?? '—'} ${n.reach === 1 ? 'person' : 'people'}`}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">

@@ -91,6 +91,7 @@ export const navTree = [
     icon: IconDashboard,
     sections: [
       {
+        label: 'Rig Operations',
         items: [
           {
             key: 'rig_utilisation',
@@ -107,60 +108,18 @@ export const navTree = [
             menuKey: 'dashboards.drilling_performance',
           },
           {
+            key: 'rig_operations',
+            label: 'Rig Operations',
+            path: '/dashboards/rig-operations',
+            icon: IconActivity,
+            menuKey: 'dashboards.rig_operations',
+          },
+          {
             key: 'fleet_operating_picture',
             label: 'Fleet Operating Picture',
             path: '/dashboards/fleet-operating-picture',
             icon: Map,
             menuKey: 'dashboards.fleet_operating_picture',
-          },
-          {
-            key: 'contract_exposure',
-            label: 'Contract Exposure',
-            path: '/dashboards/contract-exposure',
-            icon: Landmark,
-            menuKey: 'dashboards.contract_exposure',
-          },
-          {
-            key: 'npt_analysis',
-            label: 'NPT Analysis',
-            path: '/dashboards/npt-analysis',
-            icon: IconAlertTriangle,
-            menuKey: 'dashboards.npt_analysis',
-          },
-          {
-            key: 'it_asset_overview',
-            label: 'IT Asset Overview',
-            path: '/dashboards/it-asset-overview',
-            icon: HardDrive,
-            menuKey: 'dashboards.it_asset_overview',
-          },
-          {
-            key: 'incident_dashboard',
-            label: 'Incident Dashboard',
-            path: '/dashboards/incident-dashboard',
-            icon: Grid3x3,
-            menuKey: 'dashboards.incident_dashboard',
-          },
-          {
-            key: 'compliance_radar',
-            label: 'Compliance Radar',
-            path: '/dashboards/compliance-radar',
-            icon: Radar,
-            menuKey: 'dashboards.compliance_radar',
-          },
-          {
-            key: 'safety_performance',
-            label: 'Safety Performance',
-            path: '/dashboards/safety-performance',
-            icon: ShieldPlus,
-            menuKey: 'dashboards.safety_performance',
-          },
-          {
-            key: 'fuel_water',
-            label: 'Fuel and Water',
-            path: '/dashboards/fuel-water',
-            icon: Fuel,
-            menuKey: 'dashboards.fuel_water',
           },
           {
             key: 'rig_moves',
@@ -170,17 +129,81 @@ export const navTree = [
             menuKey: 'dashboards.rig_moves',
           },
           {
-            key: 'rig_operations',
-            label: 'Rig Operations',
-            path: '/dashboards/rig-operations',
-            icon: IconActivity,
-            menuKey: 'dashboards.rig_operations',
+            key: 'npt_analysis',
+            label: 'NPT Analysis',
+            path: '/dashboards/npt-analysis',
+            icon: IconAlertTriangle,
+            menuKey: 'dashboards.npt_analysis',
           },
-          // Rig Health Index pulled from the nav for now (not removed —
-          // see RigHealthDashboardPage.jsx / rig_health_dashboard.py,
-          // still routed in App.jsx, just not linked from anywhere).
+          {
+            key: 'fuel_water',
+            label: 'Fuel and Water',
+            path: '/dashboards/fuel-water',
+            icon: Fuel,
+            menuKey: 'dashboards.fuel_water',
+          },
         ],
       },
+      {
+        label: 'Commercial',
+        items: [
+          {
+            key: 'contract_exposure',
+            label: 'Contract Exposure',
+            path: '/dashboards/contract-exposure',
+            icon: Landmark,
+            menuKey: 'dashboards.contract_exposure',
+          },
+        ],
+      },
+      {
+        label: 'Safety & Compliance',
+        items: [
+          {
+            key: 'incident_dashboard',
+            label: 'Incident Dashboard',
+            path: '/dashboards/incident-dashboard',
+            icon: Grid3x3,
+            menuKey: 'dashboards.incident_dashboard',
+          },
+          {
+            key: 'safety_performance',
+            label: 'Safety Performance',
+            path: '/dashboards/safety-performance',
+            icon: ShieldPlus,
+            menuKey: 'dashboards.safety_performance',
+          },
+          {
+            key: 'compliance_radar',
+            label: 'Compliance Radar',
+            path: '/dashboards/compliance-radar',
+            icon: Radar,
+            menuKey: 'dashboards.compliance_radar',
+          },
+        ],
+      },
+      {
+        label: 'People & Assets',
+        items: [
+          {
+            key: 'employee_dashboard',
+            label: 'Employee Dashboard',
+            path: '/dashboards/employee',
+            icon: Users,
+            menuKey: 'dashboards.employee',
+          },
+          {
+            key: 'it_asset_overview',
+            label: 'IT Asset Overview',
+            path: '/dashboards/it-asset-overview',
+            icon: HardDrive,
+            menuKey: 'dashboards.it_asset_overview',
+          },
+        ],
+      },
+      // Rig Health Index pulled from the nav for now (not removed —
+      // see RigHealthDashboardPage.jsx / rig_health_dashboard.py,
+      // still routed in App.jsx, just not linked from anywhere).
     ],
   },
   {

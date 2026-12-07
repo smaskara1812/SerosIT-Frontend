@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { MonthYearSelect } from '@/components/PeriodSelects'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
@@ -15,6 +16,7 @@ import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 import { Award, Briefcase, Download, Eye, FileText, GraduationCap, Plane, Trash2, Upload, UserCheck, UserRound, Users } from 'lucide-react'
 import { FS_KINDS } from './fsKinds'
 import { openEmployeeStatus } from './openStatus'
+import LinkedRecords from './LinkedRecords'
 import RigLoading from '@/components/RigLoading'
 import MediaLink from '@/components/MediaLink'
 import { downloadMedia, openMedia } from '@/lib/authedMedia'
@@ -76,17 +78,46 @@ function PendingFileField({ field, form, file, onPick, disabled }) {
 const YESTERDAY = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
 const THIS_YEAR = new Date().getFullYear()
 
+// The year box keeps what is being typed in its own text, so a half-typed year ("20") is not wiped by the form
+// (which only holds a date once the year is complete).
+function YearBox({ value, onChange, disabled, cls, max }) {
+  const saved = value ? String(value).slice(0, 4) : ''
+  const [typed, setTyped] = useState(null) // null: show the saved year
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      maxLength={4}
+      className={cls}
+      disabled={disabled}
+      placeholder="YYYY"
+      value={typed ?? saved}
+      onBlur={() => {
+        // "98" becomes 1998 and "07" becomes 2007: up to this year's last two digits means 20xx, above it 19xx.
+        if (typed && typed.length === 2) {
+          const n = Number(typed)
+          const full = n <= THIS_YEAR % 100 ? 2000 + n : 1900 + n
+          if (full >= 1950 && full <= max) onChange(`${full}-01-01`)
+        }
+        setTyped(null)
+      }}
+      onChange={(e) => {
+        const v = e.target.value.replace(/\D/g, '').slice(0, 4)
+        setTyped(v)
+        onChange(v.length === 4 && Number(v) >= 1950 && Number(v) <= max ? `${v}-01-01` : '')
+      }}
+    />
+  )
+}
+
 function PeriodField({ value, format, onChange, disabled }) {
   const thisYear = THIS_YEAR
   const cls = 'h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring disabled:opacity-50'
   if (format === 'M') {
-    return <input type="month" className={cls} disabled={disabled} value={value ? String(value).slice(0, 7) : ''} onChange={(e) => onChange(e.target.value ? `${e.target.value}-01` : '')} />
+    return <MonthYearSelect value={value ? String(value).slice(0, 7) : ''} onChange={(v) => onChange(v ? `${v}-01` : '')} disabled={disabled} minYear={1950} maxYear={thisYear - 1} />
   }
   if (format === 'Y') {
-    return (
-      <input type="number" className={cls} disabled={disabled} min={1950} max={thisYear - 1} placeholder="YYYY" value={value ? String(value).slice(0, 4) : ''}
-        onChange={(e) => onChange(e.target.value.length === 4 ? `${e.target.value}-01-01` : '')} />
-    )
+    return <YearBox value={value} onChange={onChange} disabled={disabled} cls={cls} max={thisYear - 1} />
   }
   return <input type="date" className={cls} disabled={disabled} max={YESTERDAY} value={value ? String(value).slice(0, 10) : ''} onChange={(e) => onChange(e.target.value)} />
 }
@@ -420,7 +451,7 @@ export default function FsFormPage({ kind: kindKey }) {
                     ) : f.type === 'resume' ? (
                       <ResumeField url={form[f.urlField]} name={form.resume_name} recordId={isEdit ? id : null} apiBase={apiBase} disabled={!canWrite} onSaved={applyPhoto} />
                     ) : f.type === 'period' ? (
-                      <PeriodField value={form[f.name]} format={form.date_format || 'D'} onChange={(v) => handleChange(f, v)} disabled={!canWrite} />
+                      <PeriodField key={form.date_format || 'D'} value={form[f.name]} format={form.date_format || 'D'} onChange={(v) => handleChange(f, v)} disabled={!canWrite} />
                     ) : f.type === 'order-select' ? (
                       <select className="h-9 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring disabled:opacity-50" disabled={!canWrite}
                         value={form[f.name] ?? ''} onChange={(e) => handleChange(f, Number(e.target.value))}>
@@ -453,6 +484,8 @@ export default function FsFormPage({ kind: kindKey }) {
           </Button>
         </div>
       )}
+
+      {kindKey === 'employee' && isEdit && !loading && <LinkedRecords user={user} employeeId={id} employeeName={kind.nameOf(form)} />}
 
       {leaveDialog}
     </div>
