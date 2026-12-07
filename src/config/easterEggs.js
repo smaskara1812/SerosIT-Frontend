@@ -24,6 +24,7 @@ export const EASTER_EGGS = {
   sunsetPhrases: ['golden hour', 'magic hour', 'sunset', 'sundown', 'dusk','golden'], // any of these (ignoring capitals, hyphens, punctuation and extra spaces) starts the sunset scene
   spudIn: true, // the spud-in animation, started by a secret phrase typed into the home page search
   spudPhrases: ['spud in', 'spud', 'spudding in', 'spudding', 'spud date'], // any of these (ignoring capitals, hyphens, punctuation and extra spaces) starts it
+  birthdayGreeting: true, // the birthday celebration (confetti, fireworks, Sero in a party hat) the first time a person opens the home page on their birthday: once a year, from the date of birth on their user record. Off = never shown and nothing recorded
   sero: true, // Sero, the Seros mascot, standing in the home banner (and on the 404 and access-denied pages). He is part of the app, not a hidden touch: this switch only shows or hides him
   seroRun: true, // the Play button on the 404 page: Sero's Run, a small endless-runner game in an overlay (fetched only when pressed; nothing is saved). Off = no button
   seroTricks: true, // what he does: pokes, eyes that follow the cursor, a nap when the page is idle, the search-box reactions, the morning wave and the secret phrase. Off = he only stands and breathes

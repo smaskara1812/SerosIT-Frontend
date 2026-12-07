@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAuth } from '@/context/AuthContext'
@@ -14,6 +14,10 @@ import { useIdle } from '@/lib/useIdle'
 import { EASTER_EGGS } from '@/config/easterEggs'
 import HomeBanner from '@/components/home/HomeBanner'
 import AttentionDigest from '@/components/home/AttentionDigest'
+
+const BirthdayGreeting = lazy(() => import('@/components/BirthdayGreeting'))
+// Asked once per person per browser session: asking is what records the greeting as shown, so it must not be repeated on every visit to Home.
+const askedBirthday = new Set()
 
 // One tile per top-level nav group (Masters, IT Asset, Reports, Admin) —
 // never the full leaf list, which is what MastersHub.jsx already is for.
@@ -141,6 +145,17 @@ export default function Home() {
   const [maxShortcuts, setMaxShortcuts] = useState(24)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [birthdayName, setBirthdayName] = useState(null)
+
+  useEffect(() => {
+    const key = user?.username ? `${user.username}:${new Date().toDateString()}` : null
+    if (!EASTER_EGGS.birthdayGreeting || !key || askedBirthday.has(key)) return
+    askedBirthday.add(key)
+    apiFetch('/api/birthday-greeting/claim/', { method: 'POST' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => d?.show && setBirthdayName(d.name))
+      .catch(() => {})
+  }, [user?.username])
 
   useEffect(() => {
     let cancelled = false
@@ -357,6 +372,11 @@ export default function Home() {
         )}
       </Reveal>
 
+      {birthdayName && (
+        <Suspense fallback={null}>
+          <BirthdayGreeting name={birthdayName} onClose={() => setBirthdayName(null)} />
+        </Suspense>
+      )}
       <ShortcutsPicker
         open={pickerOpen}
         onOpenChange={setPickerOpen}

@@ -375,6 +375,13 @@ export const navTree = [
             menuKey: 'masters.ranks',
           },
           {
+            key: 'crew_groups',
+            label: 'Rig Crew Groups',
+            path: '/masters/crew-groups',
+            icon: IconUsers,
+            menuKey: 'masters.crew_groups',
+          },
+          {
             key: 'job_descriptions',
             label: 'Job Descriptions',
             path: '/masters/job-descriptions',

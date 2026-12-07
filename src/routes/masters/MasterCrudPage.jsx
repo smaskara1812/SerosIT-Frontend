@@ -1073,6 +1073,11 @@ function MasterCrudPageInner() {
       scrollToFirstFieldError()
       return
     }
+    // A schema can declare `confirmSave(form, original, record)`: a sentence to ask before an edit is saved (nothing is asked when it returns null).
+    if (selected && schema.confirmSave) {
+      const question = schema.confirmSave(form, original, selected)
+      if (question && !window.confirm(question)) return
+    }
     setSaving(true)
     try {
       const isEdit = Boolean(selected)

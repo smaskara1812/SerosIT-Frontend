@@ -225,9 +225,16 @@ export default function UserManagement() {
     const res = await apiFetch(`/api/admin/user-management/${selectedId}/toggle-active/`, {
       method: 'POST',
     })
+    const body = await res.json().catch(() => ({}))
     await reloadUsers()
     await refetchDetail()
-    if (res.ok) toast.success('Status updated')
+    // The leaving date follows the status (set when made inactive, cleared when made active): show it in the form too, without
+    // counting it as an unsaved change and without losing anything else the admin has typed.
+    if (res.ok && typeof body.user_to === 'string') {
+      setForm((f) => ({ ...f, user_to: body.user_to }))
+      setSnapshot((s) => (s ? JSON.stringify({ ...JSON.parse(s), user_to: body.user_to }) : s))
+    }
+    if (res.ok) toast.success(body.active ? 'Active again. The leaving date was cleared.' : `Inactive. Leaving date set to ${body.user_to}: change it below if it was earlier.`)
     else toast.error('Failed to update status')
   }
 
@@ -325,17 +332,12 @@ export default function UserManagement() {
                 {creating ? 'New user' : detail?.name}
               </h2>
               {!creating && detail && (
-                <button
-                  type="button"
-                  onClick={handleToggleActive}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
-                    detail.active
-                      ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-                      : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                  }`}
-                >
-                  {detail.active ? 'Active' : 'Inactive'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${detail.active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${detail.active ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+                    {detail.active ? (detail.user_to ? `Active · leaves ${detail.user_to}` : 'Active') : 'Inactive'}
+                  </span>
+                </div>
               )}
             </div>
 
@@ -446,13 +448,35 @@ export default function UserManagement() {
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <Label>To</Label>
-                  <Input
-                    type="date"
-                    value={form.user_to || ''}
-                    onChange={(e) => setForm({ ...form, user_to: e.target.value })}
-                  />
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="date"
+                      value={form.user_to || ''}
+                      disabled={creating}
+                      onChange={(e) => setForm({ ...form, user_to: e.target.value })}
+                    />
+                    {!creating && detail && (
+                      <button
+                        type="button"
+                        onClick={handleToggleActive}
+                        className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          detail.active ? 'border border-border text-foreground hover:bg-muted' : 'bg-[#1a3f7a] text-white hover:bg-[#15336a]'
+                        }`}
+                      >
+                        {detail.active ? 'Make inactive' : 'Make active'}
+                      </button>
+                    )}
+                  </div>
                   <p className="text-[11px] text-muted-foreground">
-                    The last day, the date of leaving. Leave blank while the user is active
+                    {creating
+                      ? 'Leave blank. A leaving date can be planned once the user exists.'
+                      : detail?.active
+                        ? form.user_to
+                          ? 'Planned: stays active until the end of this day, then becomes Inactive by itself. Clear it to cancel.'
+                          : 'Pick the last day to plan a leaver (today or later), or use Make inactive to end access now.'
+                        : form.user_to
+                          ? 'The last day. Correct it here if it was earlier than the day they were made inactive.'
+                          : 'Inactive with no leaving date on record. Add the last day if you know it.'}
                   </p>
                 </div>
                 {creating && (

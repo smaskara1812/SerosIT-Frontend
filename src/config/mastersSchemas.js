@@ -1860,6 +1860,43 @@ export const mastersSchemas = {
       { name: 'exception_to', label: 'To', type: 'date', hint: 'Leave blank while active', minField: 'exception_from' },
     ],
   },
+  // Masters > HR > Rig Crew Groups (legacy Mst_Crew_Grp): the crew groups of a rig. No delete (people and crew-change rotations point at a group).
+  'crew-groups': {
+    title: 'Rig Crew Groups',
+    menuKey: 'masters.crew_groups',
+    apiBase: '/api/masters/crew-groups/',
+    idField: 'crew_grp_id',
+    nameField: 'display_name',
+    listSecondary: (r) => `Hitch ${r.hitch} · ${r.member_count} ${r.member_count === 1 ? 'person' : 'people'}`,
+    checkForm: (form, original) => {
+      const errors = {}
+      const hitch = Number(form.hitch)
+      if (!Number.isInteger(hitch) || hitch < 1 || hitch > 99) errors.hitch = 'The Hitch must be a whole number from 1 to 99.'
+      if (!original && !/^[A-Za-z0-9]{1,3}$/.test(String(form.crew_grp_name || '').trim())) errors.crew_grp_name = 'The Crew Group Name can have only letters and digits, up to 3 characters.'
+      return errors
+    },
+    // Asked before saving a changed hitch on a group that has people in it.
+    confirmSave: (form, original, record) =>
+      original && String(original.hitch) !== String(form.hitch) && record?.member_count > 0
+        ? `${record.member_count} ${record.member_count === 1 ? 'person is' : 'people are'} in this group now. Changing the Hitch changes their rotation. Save the change?`
+        : null,
+    fields: [
+      {
+        name: 'rig',
+        label: 'Rig',
+        type: 'select-remote',
+        remote: '/api/masters/rigs/?active=Y',
+        optionLabel: 'rig_name',
+        optionValue: 'rig_id',
+        labelField: 'rig_name',
+        required: true,
+        lockOnEdit: true,
+        filterable: true,
+      },
+      { name: 'crew_grp_name', label: 'Crew Group Name', required: true, maxLength: 3, lockOnEdit: true, hint: 'Letters and digits, up to 3 (A, B, 3B). Fixed once the group exists.' },
+      { name: 'hitch', label: 'Hitch', type: 'number', required: true, hint: 'Whole number from 1 to 99.' },
+    ],
+  },
   'rig-crew-exceptions': {
     title: 'Rig Crew Exceptions',
     menuKey: 'masters.rig_crew_exceptions',

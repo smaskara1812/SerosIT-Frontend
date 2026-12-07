@@ -24,6 +24,7 @@ const MailControlsPage = lazy(() => import('@/routes/admin/MailControlsPage'))
 const LoginSecurity = lazy(() => import('@/routes/admin/LoginSecurity'))
 const NoticeBoardPage = lazy(() => import('@/routes/admin/NoticeBoardPage'))
 const BannerEventsPage = lazy(() => import('@/routes/admin/BannerEventsPage'))
+const BirthdayPreviewPage = lazy(() => import('@/routes/admin/BirthdayPreviewPage'))
 const CustomiseSeroPage = lazy(() => import('@/routes/admin/CustomiseSeroPage'))
 const BirthdayMailerPage = lazy(() => import('@/routes/admin/BirthdayMailerPage'))
 const HolidayMailerPage = lazy(() => import('@/routes/admin/HolidayMailerPage'))
@@ -145,6 +146,7 @@ function App() {
           <Route path="/admin/banner-events/:id" element={<BannerEventEditorPage />} />
           <Route path="/admin/approver-mapping" element={<ApproverMappingPage />} />
           <Route element={<AdminRoute />}>
+            <Route path="/admin/birthday-preview" element={<BirthdayPreviewPage />} />
             <Route path="/admin/user-rights" element={<UserRights />} />
             <Route path="/admin/user-management" element={<UserManagement />} />
             <Route path="/admin/audit-trail" element={<AuditTrail />} />
