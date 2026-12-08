@@ -8,6 +8,11 @@ import AdminRoute from '@/routes/AdminRoute'
 import MastersRoute from '@/routes/MastersRoute'
 const FsListPage = lazy(() => import('@/routes/masters/fs/FsListPage'))
 const FsFormPage = lazy(() => import('@/routes/masters/fs/FsFormPage'))
+const CrewRotationPage = lazy(() => import('@/routes/hr/CrewRotationPage'))
+const CrewMappingPage = lazy(() => import('@/routes/hr/CrewMappingPage'))
+const CrewRosterPage = lazy(() => import('@/routes/hr/CrewRosterPage'))
+const CrewShiftSchedulePage = lazy(() => import('@/routes/hr/CrewShiftSchedulePage'))
+const KeyPersonnelPage = lazy(() => import('@/routes/hr/KeyPersonnelPage'))
 import AppShell from '@/components/layout/AppShell'
 
 // An old Masters address for a record that now lives under Rig Personnel (bookmarks, old links).
@@ -192,6 +197,11 @@ function App() {
           <Route path="/rig-personnel/fs-qualifications" element={<FsListPage key="list-qualification" kind="qualification" />} />
           <Route path="/rig-personnel/fs-qualifications/new" element={<FsFormPage key="qualification-new" kind="qualification" />} />
           <Route path="/rig-personnel/fs-qualifications/:id" element={<FsFormPage key="qualification-edit" kind="qualification" />} />
+          <Route path="/rig-personnel/crew-rotation" element={<CrewRotationPage />} />
+          <Route path="/rig-personnel/crew-mapping" element={<CrewMappingPage />} />
+          <Route path="/rig-personnel/crew-roster" element={<CrewRosterPage />} />
+          <Route path="/rig-personnel/crew-shift-schedule" element={<CrewShiftSchedulePage />} />
+          <Route path="/rig-personnel/key-personnel" element={<KeyPersonnelPage />} />
           <Route path="/rig-personnel/fs-visas" element={<FsListPage key="list-visa" kind="visa" />} />
           <Route path="/rig-personnel/fs-visas/new" element={<FsFormPage key="visa-new" kind="visa" />} />
           <Route path="/rig-personnel/fs-visas/:id" element={<FsFormPage key="visa-edit" kind="visa" />} />

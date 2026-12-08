@@ -19,8 +19,8 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'SerosIT',
-        short_name: 'SerosIT',
+        name: 'SerosIS',
+        short_name: 'SerosIS',
         start_url: '/',
         display: 'standalone',
         background_color: '#ffffff',

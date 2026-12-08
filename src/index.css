@@ -858,3 +858,15 @@ html[data-ui-zoom] .min-h-screen { min-height: calc(100vh / var(--ui-zoom, 1)); 
 @media (prefers-reduced-motion: reduce) {
   .banner-cta { animation: none; }
 }
+
+
+/* Printing: the Crew Roster (and any page) prints on its own, landscape, without the menus. */
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .roster-sheet table { font-size: 9px; width: 100%; table-layout: fixed; }
+  .roster-sheet th, .roster-sheet td { padding: 2px 4px !important; }
+  .roster-sheet tr { break-inside: avoid; }
+  .roster-sheet thead { display: table-header-group; }
+}

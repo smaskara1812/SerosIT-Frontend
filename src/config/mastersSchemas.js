@@ -611,6 +611,7 @@ export const mastersSchemas = {
             { value: 'send_rig_performance_mail', label: 'Send Rig Performance mail' },
             { value: 'send_drilling_info_not_entered_mail', label: 'Send Drilling Info: Daily Not Entered mail' },
             { value: 'send_drilling_info_status_mail', label: 'Send Drilling Info Status mail' },
+            { value: 'send_hazard_not_entered_mail', label: 'Send Hazard Card Not Entered mail' },
           ],
         },
         required: true,

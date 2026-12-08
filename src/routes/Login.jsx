@@ -20,7 +20,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    document.title = 'Sign in · SerosIT'
+    document.title = 'Sign in · SerosIS'
   }, [])
   const [wait, setWait] = useState(0) // seconds the server asked us to wait after too many wrong passwords
   const [notice] = useState(() => {
@@ -104,7 +104,7 @@ export default function Login() {
             {returning ? 'Welcome back' : 'Welcome'}
           </h1>
           <p className="mt-1.5 mb-7 text-center text-sm text-white/75">
-            Sign in to continue to SerosIT
+            Sign in to continue to SerosIS
           </p>
 
           {notice && !error && !wait && (

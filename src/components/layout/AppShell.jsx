@@ -14,7 +14,7 @@ import CommandPalette from '@/components/CommandPalette'
 
 export default function AppShell() {
   return (
-    <div className="flex h-screen" style={{ backgroundColor: 'var(--app-bg)' }}>
+    <div className="flex h-screen print:block print:h-auto" style={{ backgroundColor: 'var(--app-bg)' }}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-[#1a3f7a] focus:shadow-lg"
@@ -28,12 +28,11 @@ export default function AppShell() {
         <SunsetLoader />
       </EggBoundary>
       <CommandPalette />
-      <Sidebar />
-      <SecondarySidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="contents print:hidden"><Sidebar /><SecondarySidebar /></div>
+      <div className="flex flex-1 flex-col overflow-hidden print:block print:overflow-visible">
         <TopbarProvider>
-          <Topbar />
-          <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-6 outline-none">
+          <div className="contents print:hidden"><Topbar /></div>
+          <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-6 outline-none print:overflow-visible print:p-0">
             <Suspense fallback={<p className="p-6 text-sm text-muted-foreground"><RigLoading /></p>}>
               <Outlet />
             </Suspense>

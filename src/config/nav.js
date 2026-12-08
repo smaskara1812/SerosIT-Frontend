@@ -1369,11 +1369,17 @@ export const navTree = [
             icon: IconUserCheck,
             menuKey: 'hr.fs_emp_status',
           },
+        ],
+      },
+      {
+        // what is held on file against each employee
+        label: 'Profile Details',
+        items: [
           {
             key: 'fs_relation_dtl',
             label: 'FS Relation Details',
             path: '/rig-personnel/fs-relations',
-            icon: IconUsers,
+            icon: IconLink,
             menuKey: 'hr.fs_relation_dtl',
           },
           {
@@ -1403,6 +1409,47 @@ export const navTree = [
             path: '/rig-personnel/fs-visas',
             icon: IconPassport,
             menuKey: 'hr.fs_visa',
+          },
+        ],
+      },
+      {
+        // who is on which crew, and when they are on and off the rig
+        label: 'Crew & Rotation',
+        items: [
+          {
+            key: 'crew_rotation',
+            label: 'Crew Group Rotation',
+            path: '/rig-personnel/crew-rotation',
+            icon: IconHistory,
+            menuKey: 'hr.crew_rotation',
+          },
+          {
+            key: 'crew_mapping',
+            label: 'Crew Group Mapping',
+            path: '/rig-personnel/crew-mapping',
+            icon: IconGitBranch,
+            menuKey: 'hr.crew_mapping',
+          },
+          {
+            key: 'crew_roster',
+            label: 'Crew Roster',
+            path: '/rig-personnel/crew-roster',
+            icon: IconClipboard,
+            menuKey: 'hr.crew_roster',
+          },
+          {
+            key: 'crew_shift_schedule',
+            label: 'Crew Shift Schedule',
+            path: '/rig-personnel/crew-shift-schedule',
+            icon: IconLayers,
+            menuKey: 'hr.crew_shift_schedule',
+          },
+          {
+            key: 'key_personnel',
+            label: 'Key Personnel Schedule',
+            path: '/rig-personnel/key-personnel',
+            icon: IconStar,
+            menuKey: 'hr.key_personnel',
           },
         ],
       },

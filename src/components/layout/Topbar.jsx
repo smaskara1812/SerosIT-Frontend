@@ -35,7 +35,7 @@ export default function Topbar() {
 
   // The browser tab, history list and bookmarks show document.title; the page is a single-page app, so it has to be set on every route change.
   useEffect(() => {
-    document.title = `${pageName} · SerosIT`
+    document.title = `${pageName} · SerosIS`
   }, [pageName])
 
   return (

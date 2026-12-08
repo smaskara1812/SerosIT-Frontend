@@ -4,7 +4,7 @@ import { IconChevronDown } from '@/components/icons'
 // A drop-down you can type into to narrow the list: for long lists (ranks, cost centres, rigs ...) where a plain <select> means scrolling.
 // options: [{ value, label }]. onChange gets the value as a string ('' when cleared by choosing the blank entry).
 // Arrow keys move, Enter picks, Esc closes; typing filters on any part of the label.
-const BOX = 'flex h-9 w-full items-center justify-between rounded-lg border border-input bg-transparent px-2.5 text-left text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50 disabled:opacity-60'
+const BOX = 'flex h-9 w-full items-center justify-between rounded-lg border border-input bg-background px-2.5 text-left text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/50 disabled:opacity-60'
 
 export default function SearchSelect({ value, onChange, options, disabled, blank = 'Select…', className = '' }) {
   const [open, setOpen] = useState(false)
@@ -88,7 +88,7 @@ export default function SearchSelect({ value, onChange, options, disabled, blank
                 aria-selected={String(o.value) === String(value ?? '')}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(o)}
-                className={`block w-full truncate rounded-md px-2 py-1.5 text-left text-sm ${i === active ? 'bg-muted' : ''} ${o.blank ? 'text-muted-foreground' : ''} ${String(o.value) === String(value ?? '') && !o.blank ? 'font-semibold' : ''}`}
+                className={`block w-full truncate rounded-md px-2 py-1.5 text-left text-sm ${i === active ? 'bg-accent text-accent-foreground' : ''} ${o.blank ? 'text-muted-foreground' : ''} ${String(o.value) === String(value ?? '') && !o.blank ? 'font-semibold text-primary' : ''}`}
               >
                 {o.label}
               </button>
