@@ -1369,6 +1369,20 @@ export const navTree = [
             icon: IconUserCheck,
             menuKey: 'hr.fs_emp_status',
           },
+          {
+            key: 'manpower_approval',
+            label: 'Client Manpower Approval',
+            path: '/rig-personnel/manpower-approval',
+            icon: IconShieldCheck,
+            menuKey: 'hr.manpower_approval',
+          },
+          {
+            key: 'email_notification_letter',
+            label: 'Email Notification Letter',
+            path: '/rig-personnel/email-notification-letters',
+            icon: IconMail,
+            menuKey: 'hr.email_notification_letter',
+          },
         ],
       },
       {
@@ -1550,6 +1564,12 @@ export const navTree = [
           { key: 'report_mails', label: 'Report Mails', path: '/admin/report-mails', icon: FileSpreadsheet, menuKey: 'admin.report_mails', openToRights: true },
           { key: 'scheduled_mails', label: 'Scheduled Mails', path: '/admin/scheduled-mails', icon: CalendarClock, menuKey: 'admin.scheduled_mails', openToRights: true },
           { key: 'mail_controls', label: 'Mail Controls', path: '/admin/mail-controls', icon: IconMail },
+        ],
+      },
+      {
+        label: 'System',
+        items: [
+          { key: 'downtime', label: 'Planned Downtime', path: '/admin/downtime', icon: IconWrench },
         ],
       },
       {

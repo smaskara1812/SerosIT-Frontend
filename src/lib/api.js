@@ -12,7 +12,7 @@ const REFRESH_KEY = 'serosit.refresh'
 // CORS_ALLOWED_ORIGINS / ALLOWED_HOSTS need the frontend's origin too).
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
 
-function apiUrl(path) {
+export function apiUrl(path) {
   return `${API_BASE}${path}`
 }
 
@@ -122,6 +122,11 @@ export async function apiFetch(path, options = {}) {
 
   if (res.ok && options.method && options.method.toUpperCase() !== 'GET') lookupCache.clear()
 
+  if (res.status === 503) {
+    // the system is down for planned maintenance: the app shows the maintenance screen (lib/downtime.js)
+    res.clone().json().then((d) => { if (d?.code === 'downtime') window.dispatchEvent(new CustomEvent('seros:downtime')) }).catch(() => {})
+  }
+
   return res
 }
 
@@ -145,6 +150,12 @@ export async function loginRequest(username, password) {
     const err = new Error(data.detail || 'Too many sign-in attempts. Try again later.')
     err.retryAfter = Number(data.retry_after_seconds || res.headers.get('Retry-After') || 0)
     throw err
+  }
+  if (res.status === 503) {
+    // planned downtime: only App Admins can sign in now
+    const data = await res.json().catch(() => ({}))
+    window.dispatchEvent(new CustomEvent('seros:downtime'))
+    throw new Error(data.detail || 'The system is down for maintenance. Please try again later.')
   }
   if (res.status === 400) {
     const data = await res.json().catch(() => ({}))

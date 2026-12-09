@@ -7,11 +7,14 @@ import ProtectedRoute from '@/routes/ProtectedRoute'
 import AdminRoute from '@/routes/AdminRoute'
 import MastersRoute from '@/routes/MastersRoute'
 const FsListPage = lazy(() => import('@/routes/masters/fs/FsListPage'))
+const EmailNotificationLettersPage = lazy(() => import('@/routes/hr/EmailNotificationLettersPage'))
+const EmailNotificationLetterFormPage = lazy(() => import('@/routes/hr/EmailNotificationLetterFormPage'))
 const FsFormPage = lazy(() => import('@/routes/masters/fs/FsFormPage'))
 const CrewRotationPage = lazy(() => import('@/routes/hr/CrewRotationPage'))
 const CrewMappingPage = lazy(() => import('@/routes/hr/CrewMappingPage'))
 const CrewRosterPage = lazy(() => import('@/routes/hr/CrewRosterPage'))
 const CrewShiftSchedulePage = lazy(() => import('@/routes/hr/CrewShiftSchedulePage'))
+const ManpowerApprovalPage = lazy(() => import('@/routes/hr/ManpowerApprovalPage'))
 const KeyPersonnelPage = lazy(() => import('@/routes/hr/KeyPersonnelPage'))
 import AppShell from '@/components/layout/AppShell'
 
@@ -26,6 +29,7 @@ const AuditTrail = lazy(() => import('@/routes/admin/AuditTrail'))
 const HistorySettings = lazy(() => import('@/routes/admin/HistorySettings'))
 const EmailLog = lazy(() => import('@/routes/admin/EmailLog'))
 const MailControlsPage = lazy(() => import('@/routes/admin/MailControlsPage'))
+const DowntimePage = lazy(() => import('@/routes/admin/DowntimePage'))
 const LoginSecurity = lazy(() => import('@/routes/admin/LoginSecurity'))
 const NoticeBoardPage = lazy(() => import('@/routes/admin/NoticeBoardPage'))
 const BannerEventsPage = lazy(() => import('@/routes/admin/BannerEventsPage'))
@@ -158,6 +162,7 @@ function App() {
             <Route path="/admin/history-revert" element={<HistorySettings />} />
             <Route path="/admin/email-log" element={<EmailLog />} />
             <Route path="/admin/mail-controls" element={<MailControlsPage />} />
+            <Route path="/admin/downtime" element={<DowntimePage />} />
             <Route path="/admin/login-security" element={<LoginSecurity />} />
           </Route>
           <Route element={<MastersRoute />}>
@@ -201,6 +206,10 @@ function App() {
           <Route path="/rig-personnel/crew-mapping" element={<CrewMappingPage />} />
           <Route path="/rig-personnel/crew-roster" element={<CrewRosterPage />} />
           <Route path="/rig-personnel/crew-shift-schedule" element={<CrewShiftSchedulePage />} />
+          <Route path="/rig-personnel/email-notification-letters" element={<EmailNotificationLettersPage />} />
+          <Route path="/rig-personnel/email-notification-letters/new" element={<EmailNotificationLetterFormPage />} />
+          <Route path="/rig-personnel/email-notification-letters/:id" element={<EmailNotificationLetterFormPage />} />
+          <Route path="/rig-personnel/manpower-approval" element={<ManpowerApprovalPage />} />
           <Route path="/rig-personnel/key-personnel" element={<KeyPersonnelPage />} />
           <Route path="/rig-personnel/fs-visas" element={<FsListPage key="list-visa" kind="visa" />} />
           <Route path="/rig-personnel/fs-visas/new" element={<FsFormPage key="visa-new" kind="visa" />} />

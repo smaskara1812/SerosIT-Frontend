@@ -7,6 +7,8 @@ import { IconEye, IconEyeOff, IconAlertCircle } from '@/components/icons'
 import { pickLoginQuip } from '@/lib/rigLines'
 import { EASTER_EGGS } from '@/config/easterEggs'
 import { SIGNED_OUT_REASON } from '@/lib/idle'
+import { useDowntimeStatus } from '@/lib/downtime'
+import DowntimeBanner from '@/components/downtime/DowntimeBanner'
 
 const SEEN_KEY = 'serosit.has_signed_in'
 const GREET_KEY = 'serosit.sero_greet'
@@ -18,6 +20,7 @@ export default function Login() {
   const [error, setError] = useState('')
   const [quip, setQuip] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const dt = useDowntimeStatus()
 
   useEffect(() => {
     document.title = 'Sign in · SerosIS'
@@ -85,6 +88,7 @@ export default function Login() {
         }}
       />
 
+      <div className="absolute inset-x-0 top-0 z-20"><DowntimeBanner dt={dt} admin={false} showActive /></div>
       <div className="relative z-10 flex items-center justify-center px-6 py-10">
         <div
           className="w-full max-w-[380px] rounded-3xl border border-white/15 p-9 shadow-[0_8px_40px_rgba(0,0,0,0.45)] backdrop-blur-2xl"
